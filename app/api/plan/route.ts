@@ -13,7 +13,7 @@ import { doneThisWeek, fillGaps, varyCore } from "@/lib/planner/gaps";
 import { applyRaceWeekRules, applyRecoveryRules, fixedSessionsFor, keepForOpenDays } from "@/lib/planner/raceDays";
 import { withCues } from "@/lib/exerciseCues";
 import { applyAthletics, applyForearms, easeLegLoads, fitVolume, programFor } from "@/lib/planner/program";
-import { isHard, isLong as isLongSession, lastTrainedFrom, RECOVERY_AFTER_MILES, validateWeek } from "@/lib/planner/validate";
+import { hasLegWork, isHard, isLong as isLongSession, lastTrainedFrom, RECOVERY_AFTER_MILES, validateWeek } from "@/lib/planner/validate";
 import type { PlanDay, PlanSession, PlanWeekMeta, WeekPlan } from "@/lib/planner/types";
 import { loadGoals } from "@/lib/goalsStore";
 import { loadPaceZones } from "@/lib/paceZonesStore";
@@ -371,9 +371,16 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       !prevLogged && prevPlanned && isLongSession(prevPlanned) && (prevPlanned.miles ?? 0) >= RECOVERY_AFTER_MILES
         ? [{ date: prevDay, miles: prevPlanned.miles! }]
         : [];
+    const legsLoggedOn = (date: string) =>
+      workouts.some(
+        (w) =>
+          localDateKey(new Date(w.logged_at)) === date &&
+          ((w.exercises ?? []) as { name?: string }[]).some((e) => ["squat", "hinge", "power"].includes(patternOf(e?.name ?? "")))
+      );
     const currentBefore = {
       hard: hardLoggedOn(prevDay) || graceLong.length ? [prevDay] : [],
       longs: [...longsLoggedOn(prevDay), ...graceLong],
+      legs: legsLoggedOn(prevDay) || (!prevLogged && hasLegWork(prevPlanned)) ? [prevDay] : [],
     };
 
     // scheduleWeek adds a filler session for any day it can't fill; the same
@@ -519,6 +526,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
           ...longsLoggedOn(eveDay),
           ...(eveS && isLongSession(eveS) && (eveS.miles ?? 0) >= RECOVERY_AFTER_MILES ? [{ date: eveDay, miles: eveS.miles! }] : []),
         ],
+        legs: legsLoggedOn(eveDay) || hasLegWork(eveS) ? [eveDay] : [],
       };
       const placed = scheduleWeek({
         sessions: futureSessions,

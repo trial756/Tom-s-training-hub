@@ -216,3 +216,9 @@ test("catch-up miles never land on the day after a 16+ mile long run", async () 
   const guarded = run([WEEK[0]]);
   assert.ok(guarded.kind === "active_recovery" || (guarded.miles ?? 0) <= 4, `${guarded.title} ${guarded.miles}`);
 });
+
+test("the long run doesn't take the Sunday after a Saturday of leg lifting", () => {
+  const sessions = WEEK_SESSIONS().map((s) => (s.id === "long" ? { ...s, preferredDow: 0 } : s));
+  const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[0], logs: emptyLogs(), before: { hard: [], longs: [], legs: ["2026-10-31"] } });
+  assert.notEqual(days.find((d) => d.sessionId === "long")!.date, WEEK[0]);
+});

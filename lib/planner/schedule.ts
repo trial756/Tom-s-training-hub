@@ -202,7 +202,7 @@ export function scheduleWeek(opts: {
    * Sunday the week's lightest session (Dec 2026 simulation: the week's MP
    * intervals + heavy legs landed on the Sunday after a 20-mile Saturday).
    */
-  before?: { hard: string[]; longs: { date: string; miles: number }[] };
+  before?: { hard: string[]; longs: { date: string; miles: number }[]; legs?: string[] };
 }): PlanDay[] {
   const { sessions, weekDates, today, logs, priorAssignments = {} } = opts;
 
@@ -365,7 +365,10 @@ export function scheduleWeek(opts: {
   const hardOnes = pending.filter(hard).sort((a, b) => rank(a) - rank(b) || a.priority - b.priority);
   for (const session of hardOnes) {
     if (openDays.length === 0) break;
-    const spaced = openDays.filter((d) => !nextToHard(d));
+    // A long run never follows leg lifting the day before the week either
+    // (simulation: a Sunday long run after Saturday's pull day with deadlifts).
+    const legsEve = new Set(opts.before?.legs ?? []);
+    const spaced = openDays.filter((d) => !nextToHard(d) && !(isLong(session) && Array.from(legsEve).some((l) => daysBetweenKeys(l, d) === 1)));
     const wanted = session.preferredDow == null ? undefined : spaced.find((d) => dowOf(d) === session.preferredDow);
     // Without a usable preference the long run goes as late as the spacing
     // allows (the weekend, after the week's other work); others go earliest.
