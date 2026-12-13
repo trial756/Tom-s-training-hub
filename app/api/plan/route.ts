@@ -5,19 +5,20 @@ import { localDateKey, normalizeExerciseName, shiftDays, startOfLocalDay, startO
 import { cleanRegions } from "@/lib/muscles";
 import { buildExerciseLookup } from "@/lib/muscleCoverage";
 import { buildPlannerContext } from "@/lib/planner/context";
-import { scheduleWeek, type DayLog } from "@/lib/planner/schedule";
+import { capQuality, scheduleWeek, type DayLog } from "@/lib/planner/schedule";
 import { fitWeekToTargets, reconcileMileage, repairRuns } from "@/lib/planner/mileage";
 import { liftTrends } from "@/lib/planner/progression";
 import { applyStrengthRules } from "@/lib/planner/strengthRules";
 import { doneThisWeek, fillGaps, varyCore } from "@/lib/planner/gaps";
 import { applyRaceWeekRules, applyRecoveryRules, fixedSessionsFor, keepForOpenDays } from "@/lib/planner/raceDays";
 import { withCues } from "@/lib/exerciseCues";
-import { applyAthletics, easeLegLoads, fitVolume, programFor } from "@/lib/planner/program";
-import { isHard, isLong as isLongSession, lastTrainedFrom, RECOVERY_AFTER_MILES, validateWeek } from "@/lib/planner/validate";
+import { applyAthletics, applyForearms, easeLegLoads, fitVolume, programFor } from "@/lib/planner/program";
+import { hasLegWork, isHard, isLong as isLongSession, lastTrainedFrom, RECOVERY_AFTER_MILES, validateWeek } from "@/lib/planner/validate";
 import type { PlanDay, PlanSession, PlanWeekMeta, WeekPlan } from "@/lib/planner/types";
 import { loadGoals } from "@/lib/goalsStore";
 import { loadPaceZones } from "@/lib/paceZonesStore";
 import { blockForWeek } from "@/lib/goals";
+import { patternOf } from "@/lib/planner/patterns";
 import { RUN_TYPES, type RunType } from "@/lib/types";
 
 
@@ -219,6 +220,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       const tag = Date.now().toString(36);
       let fresh = toSessions(generated.sessions ?? []).map((s) => (kept.length ? { ...s, id: `${s.id}-${tag}` } : s));
       fresh = keepForOpenDays(repairRuns(fresh, Math.round(context.typicalRunMiles) || 3), openDays);
+      fresh = capQuality(fresh, context.qualityDone ?? 0);
       if (raceWeek) fresh = applyRaceWeekRules(fresh);
       const fixedEasyMiles = fixed.reduce((sum, s) => sum + (s.run?.type === "Race" ? 0 : s.miles ?? 0), 0);
       const fitted = fitWeekToTargets(fresh, {
@@ -250,7 +252,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       });
       // The programme's jumps and sprints replace any other power work, and
       // each muscle group is brought to its hard-set target for the week.
-      const shaped = program ? fitVolume(varyCore(applyAthletics(floored, program), done), program.sets, done) : varyCore(floored, done);
+      const shaped = program ? fitVolume(varyCore(applyForearms(applyAthletics(floored, program), program), done), program.sets, done) : varyCore(floored, done);
       const loaded = applyStrengthRules(shaped, {
         trends: liftTrends(workouts, today),
         knownNames: await loggedExerciseNames(),
@@ -314,7 +316,9 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
         for (const r of entry?.primary ?? []) regions.add(r);
       }
       logs[date] = {
+        ...logs[date],
         hasWorkout: true,
+        names: [...(logs[date].names ?? []), ...((workout.exercises ?? []) as { name?: string }[]).map((e) => e?.name ?? "").filter(Boolean)],
         hasRun: logs[date].hasRun,
         summary: [logs[date].summary, workout.summary || (workout.muscle_groups ?? []).join(", ")].filter(Boolean).join(" · "),
         regions: Array.from(regions),
@@ -338,17 +342,64 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
     let current = storedByWeek.get(weekStart);
     if (!current || !isPlanned(current) || regenerateWeek === weekStart) current = await generate(weekStart, context, current);
 
+    // The day before the week: a hard session or a 16+ mile long run there
+    // shapes the Sunday (from the logs; for next week, from the plan too).
+    const KEY_TYPES = new Set(["Long", "Tempo", "Marathon Pace", "Interval", "Race"]);
+    const hardLoggedOn = (date: string) =>
+      runs.some((r) => localDateKey(new Date(r.logged_at)) === date && (KEY_TYPES.has(String(r.run_type)) || Number(r.distance_miles) >= 10)) ||
+      workouts.some(
+        (w) =>
+          localDateKey(new Date(w.logged_at)) === date &&
+          ((w.exercises ?? []) as { name?: string }[]).filter((e) => ["squat", "hinge"].includes(patternOf(e?.name ?? ""))).length >= 2
+      );
+    const longsLoggedOn = (date: string) =>
+      runs
+        .filter((r) => localDateKey(new Date(r.logged_at)) === date && Number(r.distance_miles) >= RECOVERY_AFTER_MILES)
+        .map((r) => ({ date, miles: Math.round(Number(r.distance_miles)) }));
+    const prevDay = localDateKey(shiftDays(keyToDate(weekStart), -1));
+    // Yesterday's long run, not logged yet, gets the same day's grace the
+    // mileage does: logs often arrive the next day (Dec 2026 simulation: a
+    // 16-miler logged late was followed by MP + heavy legs on the Sunday).
+    const prevWeek = storedByWeek.get(localDateKey(startOfWeekSunday(keyToDate(prevDay))));
+    const prevPlanned = prevWeek
+      ? prevWeek.sessions.find((s) => prevWeek.assignments?.[s.id] === prevDay)
+      : undefined;
+    const prevLogged =
+      runs.some((r) => localDateKey(new Date(r.logged_at)) === prevDay) ||
+      workouts.some((w) => localDateKey(new Date(w.logged_at)) === prevDay);
+    const graceLong =
+      !prevLogged && prevPlanned && isLongSession(prevPlanned) && (prevPlanned.miles ?? 0) >= RECOVERY_AFTER_MILES
+        ? [{ date: prevDay, miles: prevPlanned.miles! }]
+        : [];
+    const legsLoggedOn = (date: string) =>
+      workouts.some(
+        (w) =>
+          localDateKey(new Date(w.logged_at)) === date &&
+          ((w.exercises ?? []) as { name?: string }[]).some((e) => ["squat", "hinge", "power"].includes(patternOf(e?.name ?? "")))
+      );
+    const currentBefore = {
+      hard: hardLoggedOn(prevDay) || graceLong.length ? [prevDay] : [],
+      longs: [...longsLoggedOn(prevDay), ...graceLong],
+      legs: legsLoggedOn(prevDay) || (!prevLogged && hasLegWork(prevPlanned)) ? [prevDay] : [],
+    };
+
+    // scheduleWeek adds a filler session for any day it can't fill; the same
+    // array goes on to the reconciler, or that day points at nothing
+    // (Dec 2026 simulation: a blank day, then a crash).
+    const currentSessions = [...(current.sessions ?? [])];
     const scheduled = scheduleWeek({
-      sessions: [...(current.sessions ?? [])],
+      sessions: currentSessions,
       weekDates,
       today: todayKey,
       logs,
       priorAssignments: current.assignments ?? {},
+      before: currentBefore,
     });
 
     // Falling behind shouldn't just reshuffle — the miles have to reappear.
     const reconciled = reconcileMileage({
-      sessions: [...(current.sessions ?? [])],
+      keepLight: currentBefore.longs.some((l) => l.miles >= RECOVERY_AFTER_MILES) ? [weekStart] : [],
+      sessions: currentSessions,
       days: scheduled,
       today: todayKey,
       milesThisWeek: context.milesThisWeek,
@@ -372,6 +423,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       days: reconciled.days,
       sessions: reconciled.sessions,
       today: todayKey,
+      outsideHard: currentBefore.hard,
       longBefore: longLoggedOn(localDateKey(shiftDays(keyToDate(weekStart), -1))),
       lastTrained: lastTrainedFrom(loggedLifts),
       weeklyTarget: weeklyTargetOf(context),
@@ -414,9 +466,10 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
 
       if (week < weekStart) {
         // The past is read-only: show what was planned and what got logged.
+        const pastSessions = [...(stored?.sessions ?? [])];
         const days: PlanDay[] = stored
           ? scheduleWeek({
-              sessions: [...(stored.sessions ?? [])],
+              sessions: pastSessions,
               weekDates: dates,
               today: todayKey,
               logs,
@@ -436,7 +489,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
                 loggedLift: !!log?.hasWorkout,
               };
             });
-        results.push({ meta: { ...baseMeta, headline: stored?.headline ?? "", pending: false }, sessions: stored?.sessions ?? [], days });
+        results.push({ meta: { ...baseMeta, headline: stored?.headline ?? "", pending: false }, sessions: pastSessions, days });
         continue;
       }
 
@@ -463,15 +516,29 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       if (!stored || regenerateWeek === week) stored = await generate(week, futureContext, stored);
 
       // Placed as if the week started now, then every day reads as upcoming.
+      const eveDay = localDateKey(shiftDays(keyToDate(week), -1));
+      const eveSession = reconciled.days.find((d) => d.date === eveDay && d.status !== "done" && d.sessionId);
+      const eveS = eveSession ? reconciled.sessions.find((x) => x.id === eveSession.sessionId) : undefined;
+      const futureSessions = [...(stored.sessions ?? [])];
+      const futureBefore = {
+        hard: [...new Set([...currentHard.filter((d) => d === eveDay), ...(hardLoggedOn(eveDay) ? [eveDay] : [])])],
+        longs: [
+          ...longsLoggedOn(eveDay),
+          ...(eveS && isLongSession(eveS) && (eveS.miles ?? 0) >= RECOVERY_AFTER_MILES ? [{ date: eveDay, miles: eveS.miles! }] : []),
+        ],
+        legs: legsLoggedOn(eveDay) || hasLegWork(eveS) ? [eveDay] : [],
+      };
       const placed = scheduleWeek({
-        sessions: [...(stored.sessions ?? [])],
+        sessions: futureSessions,
         weekDates: dates,
         today: week,
         logs,
         priorAssignments: stored.assignments ?? {},
+        before: futureBefore,
       });
       const futureReconciled = reconcileMileage({
-        sessions: [...(stored.sessions ?? [])],
+        keepLight: futureBefore.longs.length ? [week] : [],
+        sessions: futureSessions,
         days: placed,
         today: week,
         milesThisWeek: 0,
@@ -533,6 +600,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
 
     return NextResponse.json({ plan, context, mileage: { gap: reconciled.gap, added: reconciled.added, residual: reconciled.residual, note: reconciled.note } });
   } catch (err) {
+    if ((globalThis as { __TTH_SIM_DB__?: unknown }).__TTH_SIM_DB__) console.error(err);
     const message = err instanceof Error ? err.message : "Unknown error";
     return NextResponse.json({ error: message }, { status: 500 });
   }

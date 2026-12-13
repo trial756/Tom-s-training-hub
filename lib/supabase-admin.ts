@@ -9,6 +9,9 @@ import { createClient } from "@supabase/supabase-js";
 let cachedClient: ReturnType<typeof createClient<any, "public", any>> | null = null;
 
 export function supabaseAdmin() {
+  // The planner simulator (sim/) runs the real routes against an in-memory database.
+  const sim = (globalThis as { __TTH_SIM_DB__?: unknown }).__TTH_SIM_DB__;
+  if (sim) return sim as NonNullable<typeof cachedClient>;
   if (cachedClient) return cachedClient;
 
   const url = process.env.SUPABASE_URL;

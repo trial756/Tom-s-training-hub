@@ -862,6 +862,9 @@ function frameFor(context: Partial<PlannerContext>): string {
 }
 
 async function requestWeekPlan(contextJson: string, frame: string, extra: string): Promise<GeneratedWeekPlan> {
+  // The planner simulator (sim/) stands in for the model.
+  const sim = (globalThis as { __TTH_SIM_PLANNER__?: (c: string, extra: string) => Promise<GeneratedWeekPlan> }).__TTH_SIM_PLANNER__;
+  if (sim) return sim(contextJson, extra);
   return parseWithTool<GeneratedWeekPlan>({
     system:
       frame +

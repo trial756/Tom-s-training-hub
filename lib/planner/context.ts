@@ -1,5 +1,6 @@
 import { fixedSessionsFor, recoveryCapsFor } from "@/lib/planner/raceDays";
 import { programFor } from "@/lib/planner/program";
+import { patternOf } from "@/lib/planner/patterns";
 import { daysBetweenKeys, localDateKey, normalizeExerciseName, shiftDays, startOfLocalDay, startOfWeekSunday } from "@/lib/format";
 import { MUSCLE_LABELS, MUSCLE_REGIONS, type MuscleRegion } from "@/lib/muscles";
 import { buildExerciseLookup, computeMuscleActivity, type ExerciseLookup } from "@/lib/muscleCoverage";
@@ -281,11 +282,28 @@ export function buildPlannerContext(opts: {
     .map((s) => ({ date: s.fixedDate!, title: s.title }));
   const openDays = Math.max(0, daysRemaining - fixedDays.length);
 
+  // Heavy leg days and quality runs already done this week come off too (Dec
+  // 2026 simulation: a replan after a missed day planned a second MP +
+  // heavy-legs session three days after the first, right before the long run).
+  const legDaysDone = new Set(
+    opts.workouts
+      .filter((w) => {
+        const d = localDateKey(new Date(w.logged_at));
+        return d >= weekStart && d < fromKey && (w.exercises ?? []).filter((e) => ["squat", "hinge"].includes(patternOf(e?.name ?? ""))).length >= 2;
+      })
+      .map((w) => localDateKey(new Date(w.logged_at)))
+  ).size;
+  const qualityDone = opts.runs.filter((r) => {
+    const d = localDateKey(new Date(r.logged_at));
+    return d >= weekStart && d < fromKey && ["Tempo", "Marathon Pace", "Interval"].includes(String(r.run_type));
+  }).length;
+
   const netDose =
     liftDaysDone > 0
       ? {
           ...strengthDose,
           liftSessions: Math.min(daysRemaining, Math.max(0, strengthDose.liftSessions - liftDaysDone)),
+          heavyLower: Math.max(0, strengthDose.heavyLower - legDaysDone),
           guidance:
             `${strengthDose.guidance} ${liftDaysDone} gym day(s) are already logged this week (see loggedThisWeek); ` +
             "the count above is what's left — plan around what was trained, not over it.",
@@ -300,6 +318,7 @@ export function buildPlannerContext(opts: {
     daysRemaining,
     planFrom: fromKey,
     block,
+    qualityDone,
     ...(fixedDays.length ? { fixedDays } : {}),
     ...(recoveryCaps
       ? {

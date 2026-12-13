@@ -96,17 +96,32 @@ export function formatMinutes(totalMinutes: number | null | undefined): string {
 export const APP_TIMEZONE = "America/Chicago";
 
 /** Minutes the zone is ahead of UTC at that instant (handles DST). */
+// Formatters are built once per zone: each new Intl.DateTimeFormat holds
+// native memory Node never gives back (Dec 2026 simulation: ~14 KB a call,
+// gigabytes over a season of plan loads).
+const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
+const keyFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: APP_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 function tzOffsetMinutes(date: Date, tz: string = APP_TIMEZONE): number {
-  const dtf = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  let dtf = offsetFormatters.get(tz);
+  if (!dtf) {
+    dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    offsetFormatters.set(tz, dtf);
+  }
   const parts = Object.fromEntries(dtf.formatToParts(date).map((p) => [p.type, p.value])) as Record<string, string>;
   const asUTC = Date.UTC(
     Number(parts.year),
@@ -127,12 +142,7 @@ function midnightOf(year: number, month1: number, day: number): Date {
 
 /** YYYY-MM-DD for the instant, as seen in the app's timezone. */
 export function localDateKey(d: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: APP_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
+  return keyFormatter.format(d);
 }
 
 export function startOfLocalDay(d: Date): Date {
