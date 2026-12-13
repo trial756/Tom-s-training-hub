@@ -15,6 +15,7 @@ export type Pattern =
   | "squat"
   | "hinge"
   | "elbow_flexion"
+  | "forearm"
   | "elbow_extension"
   | "lateral_raise"
   | "rear_delt"
@@ -29,6 +30,8 @@ export type Pattern =
 export type Family = "push" | "pull" | "legs" | "arms" | "shoulders" | "core" | "mobility" | "power" | "other";
 
 const RULES: [RegExp, Pattern][] = [
+  // Forearms and grip (Dec 2026): before carries (core) and curls.
+  [/wrist curl|reverse curl|farmer|dead hang|plate pinch/, "forearm"],
   // Jumps, sprints, throws and strides: fast, low-rep, done fresh.
   [/jump|pogo|\bhops?\b|bound|sprint|strides?\b|med(icine)? ball|ball slam|throw|shuttle|agility|ladder drill|skater/, "power"],
   [/stretch|cat.?cow|90\/90|pigeon|leg swing|a.?skip|walk(ing)?$|^walk|mobility|foam|yoga|world.?s greatest/, "mobility"],
@@ -64,6 +67,7 @@ const FAMILY: Record<Pattern, Family> = {
   squat: "legs",
   hinge: "legs",
   elbow_flexion: "arms",
+  forearm: "arms",
   elbow_extension: "arms",
   lateral_raise: "shoulders",
   rear_delt: "shoulders",
@@ -82,6 +86,7 @@ export const familyOf = (p: Pattern): Family => FAMILY[p];
 export const PATTERN_TARGET: Partial<Record<Pattern, MuscleRegion>> = {
   elbow_extension: "triceps",
   elbow_flexion: "biceps",
+  forearm: "forearms",
   fly: "chest",
   lateral_raise: "side_delts",
   rear_delt: "rear_delts",
@@ -104,6 +109,7 @@ export const PATTERN_LABEL: Record<Pattern, string> = {
   squat: "squat / lunge",
   hinge: "hinge",
   elbow_flexion: "curl",
+  forearm: "forearms / grip",
   elbow_extension: "triceps",
   lateral_raise: "lateral raise",
   rear_delt: "rear delt",

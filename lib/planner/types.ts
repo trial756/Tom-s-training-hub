@@ -176,6 +176,8 @@ export interface PlannerContext {
   };
   /** Days already set in code (race day and the days around it): plan the other days only. */
   fixedDays?: { date: string; title: string }[];
+  /** Quality runs (tempo, MP, intervals) already logged this week — a replan doesn't add another. */
+  qualityDone?: number;
   /** Recovery weeks only: run limits enforced in code. */
   recovery?: { phase: 1 | 2; maxWeekMiles: number; maxRunMiles: number; note: string };
   /** Focus weeks: where the muscle & athleticism programme is (lib/planner/program.ts). */

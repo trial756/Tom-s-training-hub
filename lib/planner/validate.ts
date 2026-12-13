@@ -1,6 +1,7 @@
 import { daysBetweenKeys } from "@/lib/format";
 import { patternOf } from "@/lib/planner/patterns";
 import { plannedRunFor } from "@/lib/planner/runPlan";
+import { isShortLong } from "@/lib/planner/schedule";
 import type { PlanDay, PlanSession } from "@/lib/planner/types";
 
 // ── The week's last check, in code ───────────────────────────────────
@@ -25,6 +26,7 @@ const KEY_RUN_TYPES = new Set(["Long", "Tempo", "Marathon Pace", "Interval", "Ra
 
 export function isHard(s: PlanSession | undefined): boolean {
   if (!s) return false;
+  if (isShortLong(s)) return false;
   if (s.taxesLegs) return true;
   const run = s.kind === "run" || s.kind === "lift_and_run" ? plannedRunFor(s) : null;
   return !!run && KEY_RUN_TYPES.has(run.type);
@@ -33,6 +35,9 @@ export function isHard(s: PlanSession | undefined): boolean {
 export function isLong(s: PlanSession | undefined): boolean {
   return !!s && (s.kind === "run" || s.kind === "lift_and_run") && plannedRunFor(s)?.type === "Long";
 }
+
+/** A long run that counts as a key session (8+ mi); a 4-mile programme "long run" doesn't. */
+const isKeyLong = (s: PlanSession | undefined) => isLong(s) && !isShortLong(s!);
 
 const isRace = (s: PlanSession | undefined) => !!s && s.kind === "run" && plannedRunFor(s)?.type === "Race";
 
@@ -156,7 +161,7 @@ function findViolations(
     if (daysBetweenKeys(a, b) === 1 && b >= today) out.push({ kind: "adjacent", a, b });
   }
   for (const d of days) {
-    if ((!isLong(at.get(d.date)) && !isRace(at.get(d.date))) || d.date < today) continue;
+    if ((!isKeyLong(at.get(d.date)) && !isRace(at.get(d.date))) || d.date < today) continue;
     const before = days.find((x) => daysBetweenKeys(x.date, d.date) === 1);
     if (before && before.date >= today && hasLegWork(at.get(before.date)) && !isHard(at.get(before.date))) {
       out.push({ kind: "legs_before_long", legDay: before.date, longDay: d.date });

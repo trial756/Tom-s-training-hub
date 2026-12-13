@@ -41,6 +41,8 @@ export interface Program {
   jumps: PlanExercise[];
   /** Opens the hinge-led lower day. */
   speed: PlanExercise[];
+  /** Ends the pull-led upper day (Tom, Dec 2026: forearms to back up all the pulling). */
+  forearms: PlanExercise[];
   /** Leg loads this week as a share of the last load (ramp-in only). */
   legLoadFactor: number;
   /** No load increases this week (ramp-in and deload). */
@@ -93,6 +95,23 @@ const SPEED: Record<string, PlanExercise[]> = {
   ],
   deload: [move("Build-Up Sprint", 4, "20 m", ["hamstrings", "glutes"], "Smooth acceleration to about 80%; walk back.", "speed — deload")],
 };
+const FOREARMS: Record<string, PlanExercise[]> = {
+  ramp: [move("Reverse Curl", 2, "12-15", ["forearms", "biceps"], "Overhand grip on an EZ bar, elbows pinned; curl up slowly and lower for three seconds.", "forearms — easing back in")],
+  "build-1": [
+    move("Reverse Curl", 3, "12-15", ["forearms", "biceps"], "Overhand grip on an EZ bar, elbows pinned; curl up slowly and lower for three seconds.", "forearms — backs up the pulling"),
+    move("Farmer's Carry", 2, "40 m", ["forearms", "traps"], "Heavy dumbbell in each hand, stand tall, short quick steps; don't let them swing.", "grip — loaded carry"),
+  ],
+  "build-2": [
+    move("Wrist Curl", 3, "15", ["forearms"], "Forearms on a bench, palms up, wrists over the edge; curl the bar up, lower to the fingertips.", "forearms — one more set than last week"),
+    move("Farmer's Carry", 3, "40 m", ["forearms", "traps"], "Heavy dumbbell in each hand, stand tall, short quick steps; don't let them swing.", "grip — loaded carry"),
+  ],
+  "build-3": [
+    move("Reverse Curl", 3, "10-12", ["forearms", "biceps"], "Overhand grip on an EZ bar, elbows pinned; curl up slowly and lower for three seconds.", "forearms — heavier, fewer reps"),
+    move("Dead Hang", 3, "30-45s", ["forearms", "lats"], "Hang from a bar with a full grip, shoulders gently pulled down; hold until the grip is about to go.", "grip — timed hang"),
+  ],
+  deload: [move("Farmer's Carry", 2, "40 m", ["forearms", "traps"], "Heavy dumbbell in each hand, stand tall, short quick steps; don't let them swing.", "grip — deload, just keeping it")],
+};
+
 const INTERVALS: Record<string, string | null> = {
   ramp: null,
   "build-1": "1 mi easy · 6 × 1 min hard / 2 min jog · 1 mi easy",
@@ -172,6 +191,7 @@ export function programFor(goals: Goal[], weekStart: string, todayKey: string): 
     run: { weeklyMiles, longRunMiles, intervals },
     jumps: JUMPS[key],
     speed: SPEED[key],
+    forearms: FOREARMS[key],
     legLoadFactor: ramp ? 0.85 : 1,
     hold: light,
     guidance:
@@ -326,4 +346,23 @@ export function easeLegLoads(input: PlanSession[], factor: number): PlanSession[
       return { ...e, target: `${eased} lb`, note: `first week back — about ${Math.round(factor * 100)}% of your last load (${m[1]} lb)` };
     }),
   }));
+}
+
+/**
+ * Forearm and grip work (Tom, Dec 2026: "forearm workouts to supplement all
+ * the pulls"): the week's forearm block goes at the end of the pull-led upper
+ * day — the lift session with the most back work — so a tired grip never
+ * cuts the heavy rows short. With no pull day, any upper day; with no lift
+ * at all, nothing. Any forearm work the model wrote is replaced.
+ */
+export function applyForearms(input: PlanSession[], program: Program): PlanSession[] {
+  const sessions = input.map((s) => ({ ...s, exercises: s.exercises.filter((e) => patternOf(e.name) !== "forearm") }));
+  const lifts = sessions.filter(isLift);
+  if (!lifts.length || !program.forearms.length) return sessions;
+  const back = (s: PlanSession) => s.exercises.filter((e) => ["horizontal_pull", "vertical_pull"].includes(patternOf(e.name))).length;
+  const pullDay = [...lifts].sort((a, b) => back(b) - back(a))[0];
+  const day = back(pullDay) > 0 ? pullDay : lifts.find((s) => !hasLegs(s)) ?? lifts[0];
+  day.exercises = [...day.exercises, ...program.forearms.map((e) => ({ ...e }))];
+  for (const e of program.forearms) for (const r of e.regions) if (!day.regions.includes(r)) day.regions = [...day.regions, r];
+  return sessions;
 }

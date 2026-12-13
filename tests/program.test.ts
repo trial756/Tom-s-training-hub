@@ -114,3 +114,27 @@ test("the planner context carries the programme and its dose", () => {
   assert.equal(ctx.strengthDose.mode, "build");
   assert.equal(ctx.program?.run.longRunMiles, 4);
 });
+
+// Tom, Dec 2026: forearm work to back up all the pulling.
+test("forearm work ends the pull day, progresses through the cycle, and stays light on deloads", async () => {
+  const { applyForearms } = await import("@/lib/planner/program");
+  const week = [
+    session("push", "lift", "Push", { exercises: [ex("Barbell Bench Press", 4, "5-6")] }),
+    session("pull", "lift", "Pull", { exercises: [ex("Bent Over Barbell Row", 4, "5-6"), ex("Lat Pulldown"), ex("Wrist Curl", 2, "20")] }),
+    session("legs", "lift", "Legs", { taxesLegs: true, exercises: [ex("Back Squat", 4, "5-6")] }),
+  ];
+  const b1 = programFor(DEFAULT_GOALS, "2027-01-03", "2027-01-03")!;
+  const out = applyForearms(week, b1);
+  assert.deepEqual(out[1].exercises.map((e) => e.name), ["Bent Over Barbell Row", "Lat Pulldown", "Reverse Curl", "Farmer's Carry"]);
+  assert.equal(out[0].exercises.length, 1);
+  assert.equal(out[2].exercises.length, 1);
+  assert.equal(patternOf("Reverse Curl"), "forearm");
+  assert.equal(patternOf("Farmer's Carry"), "forearm");
+  const deload = programFor(DEFAULT_GOALS, "2027-01-24", "2027-01-24")!;
+  assert.equal(deload.phase, "deload");
+  assert.ok(deload.forearms.reduce((n, e) => n + e.sets, 0) < b1.forearms.reduce((n, e) => n + e.sets, 0));
+  // No pull day: an upper day, never the leg day.
+  const noPull = applyForearms([week[0], week[2]], b1);
+  assert.ok(noPull[0].exercises.some((e) => e.name === "Reverse Curl"));
+  assert.ok(!noPull[1].exercises.some((e) => e.name === "Reverse Curl"));
+});

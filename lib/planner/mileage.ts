@@ -61,7 +61,13 @@ export function reconcileMileage(opts: {
   }
 
   const upcoming = days.filter((d) => d.date >= today && d.status !== "done");
-  const plannedRemaining = upcoming.reduce((sum, d) => {
+  // Yesterday's run with nothing logged yet gets a day's grace before its miles
+  // count as missed: Dec 2026 simulation — logs entered a day or two late made
+  // the week look behind, catch-up runs were added, and the week ended 25–75%
+  // over target once the late logs arrived.
+  const yesterday = days.find((d) => d.status === "missed" && daysBetween(d.date, today) === 1);
+  const graced = yesterday ? [yesterday] : [];
+  const plannedRemaining = [...upcoming, ...graced].reduce((sum, d) => {
     const s = d.sessionId ? byId.get(d.sessionId) : undefined;
     // The race itself isn't training mileage.
     return sum + (s && isRun(s) && s.run?.type !== "Race" ? s.miles ?? 0 : 0);
@@ -162,6 +168,8 @@ export function reconcileMileage(opts: {
   return { gap, added, residual, note: parts.join(" ") || null, sessions, days };
 }
 
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+
 /** A freshly generated week may run this far over its mileage target before easy runs are trimmed. */
 const OVERSHOOT_ALLOWANCE = 1.15;
 /** An easy run is never trimmed below this — shorter isn't worth lacing up for. */
@@ -218,6 +226,35 @@ export function fitWeekToTargets(
 ): { sessions: PlanSession[]; note: string | null } {
   const sessions = input.map((s) => ({ ...s }));
   const notes: string[] = [];
+
+  // A week that asks for a long run always has one (Dec 2026 simulation: when
+  // the model left it out, nothing put it back and the peak long runs simply
+  // vanished). The longest easy run becomes the long run; with no run at all,
+  // the least important session that isn't a lift does.
+  if (opts.longRunMiles && !sessions.some(isLongRun) && sessions.length) {
+    const easy = sessions
+      .filter((s) => isRun(s) && !s.taxesLegs && (s.run?.type == null || s.run.type === "Easy") && !s.fixedDate)
+      .sort((a, b) => (b.miles ?? 0) - (a.miles ?? 0))[0];
+    const spare =
+      easy ??
+      [...sessions].filter((s) => !s.fixedDate && (s.kind === "active_recovery" || s.kind === "run")).sort((a, b) => b.priority - a.priority)[0];
+    if (spare) {
+      const at = sessions.indexOf(spare);
+      sessions[at] = {
+        ...spare,
+        kind: "run",
+        title: `Long run — ${opts.longRunMiles} mi`,
+        rationale: "The week's long run.",
+        miles: opts.longRunMiles,
+        run: { type: "Long", structure: null },
+        taxesLegs: true,
+        priority: 1,
+        preferredDow: null,
+        exercises: spare.kind === "lift_and_run" ? [] : spare.exercises,
+      };
+      notes.push(`long run added — the plan had none`);
+    }
+  }
 
   const long = sessions.find(isLongRun);
   if (long && opts.longRunMiles && long.miles !== opts.longRunMiles) {
