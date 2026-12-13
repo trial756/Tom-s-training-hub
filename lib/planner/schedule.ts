@@ -237,6 +237,19 @@ export function scheduleWeek(opts: {
    * run day both count.
    */
   const settle = (date: string, prior: PlanSession, log: DayLog) => {
+    // A key run logged on an easy-run or walk day is that key run, done early
+    // (simulation: Saturday's 16-miler run on Friday was served again Saturday).
+    if (!isKeyRun(prior) && prior.kind !== "lift" && prior.kind !== "lift_and_run") {
+      const key = sessions.find(
+        (s) => s.id !== prior.id && !consumed.has(s.id) && !s.fixedDate && !s.frozen && !Array.from(assignment.values()).includes(s.id) && keyRunDoneAs(s, log)
+      );
+      if (key) {
+        assignment.set(date, key.id);
+        consumed.add(key.id);
+        statuses.set(date, "done");
+        return;
+      }
+    }
     const instead = log.names?.length && liftOverlap(prior, log) < 0.5 ? doneInstead(log, prior.id) : undefined;
     const liftInstead = instead && liftOverlap(instead, log) >= 0.5 ? instead : undefined;
     if (liftInstead && (prior.kind === "active_recovery" || prior.kind === "rest" || prior.kind === "lift")) {

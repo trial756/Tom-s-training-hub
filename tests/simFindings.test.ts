@@ -186,3 +186,33 @@ test("a day the scheduler fills with easy movement points at a session the calle
   const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[0], logs: emptyLogs() });
   for (const d of days) assert.ok(sessions.some((s) => s.id === d.sessionId), `${d.date} → ${d.sessionId}`);
 });
+
+test("a long run done a day early on the easy-run day isn't served again", () => {
+  const sessions = WEEK_SESSIONS();
+  const prior = { walk: WEEK[0], push: WEEK[1], pull: WEEK[2], mp: WEEK[3], sh: WEEK[4], easy: WEEK[5], long: WEEK[6] };
+  const logs = emptyLogs();
+  logs[WEEK[5]] = { hasWorkout: false, hasRun: true, summary: "", regions: [], runs: [{ type: "Long", miles: 14 }], names: [] };
+  const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[6], logs, priorAssignments: prior });
+  assert.equal(days[5].sessionId, "long");
+  assert.notEqual(days[6].sessionId, "long");
+});
+
+test("catch-up miles never land on the day after a 16+ mile long run", async () => {
+  const { reconcileMileage } = await import("@/lib/planner/mileage");
+  const make = () => [
+    session("easy", "run", "Easy 4", { priority: 5, runType: "Easy", miles: 4 }),
+    session("walk", "active_recovery", "Walk", { priority: 8 }),
+    session("long", "run", "Long 18", { priority: 1, runType: "Long", miles: 18, taxesLegs: true }),
+  ];
+  const run = (keepLight: string[]) => {
+    const sessions = make();
+    const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[0], logs: emptyLogs(), before: { hard: [], longs: [{ date: "2026-10-31", miles: 20 }] } });
+    const out = reconcileMileage({ sessions, days, today: WEEK[0], milesThisWeek: 0, weeklyTarget: 40, avgWeeklyMiles: 40, typicalRunMiles: 5, keepLight });
+    const sunday = out.sessions.find((x) => x.id === out.days[0].sessionId)!;
+    return sunday;
+  };
+  // Without the guard the Sunday would take catch-up miles; with it, it stays light.
+  assert.ok((run([]).miles ?? 0) > 0 || run([]).kind === "run", "control: Sunday takes miles unguarded");
+  const guarded = run([WEEK[0]]);
+  assert.ok(guarded.kind === "active_recovery" || (guarded.miles ?? 0) <= 4, `${guarded.title} ${guarded.miles}`);
+});

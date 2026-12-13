@@ -48,6 +48,8 @@ export function reconcileMileage(opts: {
   weeklyTarget: number | null;
   avgWeeklyMiles: number;
   typicalRunMiles: number;
+  /** Days that stay light whatever the mileage (the day after a 16+ mile long run before the week). */
+  keepLight?: string[];
 }): MileageOutcome {
   const { days, today, milesThisWeek, weeklyTarget, avgWeeklyMiles, typicalRunMiles } = opts;
   // Stored weeks could already hold duplicate ids (see the reuse below);
@@ -98,9 +100,18 @@ export function reconcileMileage(opts: {
   let added = 0;
   const runSize = Math.min(MAX_ADDED_RUN_MILES, Math.max(2, Math.round(typicalRunMiles)));
 
+  // The day after a 16+ mile long run stays light: no catch-up miles there
+  // (Dec 2026 simulation: the recovery day's 4 mi easy grew to 8).
+  const light = new Set(opts.keepLight ?? []);
+  for (let i = 1; i < days.length; i++) {
+    const prev = days[i - 1].sessionId ? byId.get(days[i - 1].sessionId!) : undefined;
+    if (prev && isLongRun(prev) && (prev.miles ?? 0) >= 16) light.add(days[i].date);
+  }
+
   // 1. Lengthen easy runs already on the board before inventing new ones.
   for (const day of upcoming) {
     if (remaining < MIN_GAP_MILES) break;
+    if (light.has(day.date)) continue;
     const session = day.sessionId ? byId.get(day.sessionId) : undefined;
     if (!session || !isRun(session) || session.taxesLegs || session.fixedDate) continue;
     const bump = Math.min(remaining, Math.max(1, Math.round((session.miles ?? runSize) * 0.5)));
@@ -116,6 +127,7 @@ export function reconcileMileage(opts: {
   // 2. Then put a run on a day that isn't already doing real work.
   for (const day of upcoming) {
     if (remaining < MIN_GAP_MILES) break;
+    if (light.has(day.date)) continue;
     const session = day.sessionId ? byId.get(day.sessionId) : undefined;
     // Days pinned in code (the walk before a race, the no-run days after) stay as they are.
     if (session && (session.fixedDate || (session.kind !== "rest" && session.kind !== "active_recovery"))) continue;

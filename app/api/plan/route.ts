@@ -357,7 +357,24 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
         .filter((r) => localDateKey(new Date(r.logged_at)) === date && Number(r.distance_miles) >= RECOVERY_AFTER_MILES)
         .map((r) => ({ date, miles: Math.round(Number(r.distance_miles)) }));
     const prevDay = localDateKey(shiftDays(keyToDate(weekStart), -1));
-    const currentBefore = { hard: hardLoggedOn(prevDay) ? [prevDay] : [], longs: longsLoggedOn(prevDay) };
+    // Yesterday's long run, not logged yet, gets the same day's grace the
+    // mileage does: logs often arrive the next day (Dec 2026 simulation: a
+    // 16-miler logged late was followed by MP + heavy legs on the Sunday).
+    const prevWeek = storedByWeek.get(localDateKey(startOfWeekSunday(keyToDate(prevDay))));
+    const prevPlanned = prevWeek
+      ? prevWeek.sessions.find((s) => prevWeek.assignments?.[s.id] === prevDay)
+      : undefined;
+    const prevLogged =
+      runs.some((r) => localDateKey(new Date(r.logged_at)) === prevDay) ||
+      workouts.some((w) => localDateKey(new Date(w.logged_at)) === prevDay);
+    const graceLong =
+      !prevLogged && prevPlanned && isLongSession(prevPlanned) && (prevPlanned.miles ?? 0) >= RECOVERY_AFTER_MILES
+        ? [{ date: prevDay, miles: prevPlanned.miles! }]
+        : [];
+    const currentBefore = {
+      hard: hardLoggedOn(prevDay) || graceLong.length ? [prevDay] : [],
+      longs: [...longsLoggedOn(prevDay), ...graceLong],
+    };
 
     // scheduleWeek adds a filler session for any day it can't fill; the same
     // array goes on to the reconciler, or that day points at nothing
@@ -374,6 +391,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
 
     // Falling behind shouldn't just reshuffle — the miles have to reappear.
     const reconciled = reconcileMileage({
+      keepLight: currentBefore.longs.some((l) => l.miles >= RECOVERY_AFTER_MILES) ? [weekStart] : [],
       sessions: currentSessions,
       days: scheduled,
       today: todayKey,
@@ -495,21 +513,23 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       const eveSession = reconciled.days.find((d) => d.date === eveDay && d.status !== "done" && d.sessionId);
       const eveS = eveSession ? reconciled.sessions.find((x) => x.id === eveSession.sessionId) : undefined;
       const futureSessions = [...(stored.sessions ?? [])];
+      const futureBefore = {
+        hard: [...new Set([...currentHard.filter((d) => d === eveDay), ...(hardLoggedOn(eveDay) ? [eveDay] : [])])],
+        longs: [
+          ...longsLoggedOn(eveDay),
+          ...(eveS && isLongSession(eveS) && (eveS.miles ?? 0) >= RECOVERY_AFTER_MILES ? [{ date: eveDay, miles: eveS.miles! }] : []),
+        ],
+      };
       const placed = scheduleWeek({
         sessions: futureSessions,
         weekDates: dates,
         today: week,
         logs,
         priorAssignments: stored.assignments ?? {},
-        before: {
-          hard: [...new Set([...currentHard.filter((d) => d === eveDay), ...(hardLoggedOn(eveDay) ? [eveDay] : [])])],
-          longs: [
-            ...longsLoggedOn(eveDay),
-            ...(eveS && isLongSession(eveS) && (eveS.miles ?? 0) >= RECOVERY_AFTER_MILES ? [{ date: eveDay, miles: eveS.miles! }] : []),
-          ],
-        },
+        before: futureBefore,
       });
       const futureReconciled = reconcileMileage({
+        keepLight: futureBefore.longs.length ? [week] : [],
         sessions: futureSessions,
         days: placed,
         today: week,
