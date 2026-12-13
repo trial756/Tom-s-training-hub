@@ -424,7 +424,28 @@ export function scheduleWeek(opts: {
   }
   for (const session of [...pending]) {
     if (openDays.length === 0) break;
-    take(openDays.find((d) => !besideSame(d, session)) ?? openDays[0], session);
+    const free = openDays.find((d) => !besideSame(d, session));
+    if (free) take(free, session);
+    else {
+      // Every open day sits beside the same lifts: trade days with a
+      // non-hard session already placed ahead, if that separates them.
+      const d = openDays[0];
+      const swap = Array.from(assignment.entries()).find(([x, id]) => {
+        const other = byId.get(id);
+        if (!other || x < today || x === d || consumed.has(id) || other.fixedDate || other.frozen || hard(other) || isLightSession(other)) return false;
+        assignment.delete(x);
+        assignment.set(d, other.id);
+        const ok = !besideSame(x, session) && !besideSame(d, other);
+        assignment.delete(d);
+        assignment.set(x, id);
+        return ok;
+      });
+      if (swap) {
+        const [x, id] = swap;
+        take(d, byId.get(id)!);
+        assignment.set(x, session.id);
+      } else take(d, session);
+    }
     pending.splice(pending.indexOf(session), 1);
   }
 

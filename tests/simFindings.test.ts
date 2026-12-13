@@ -163,3 +163,26 @@ test("a lift done on the walk day counts as that lift, not as the walk", () => {
   assert.equal(days[0].sessionId, "push");
   assert.ok(!days.filter((d) => d.date >= WEEK[1]).some((d) => d.sessionId === "push"), "push isn't served again");
 });
+
+test("when every open day is beside its twin, the same workout trades days with another lift", () => {
+  const twin = (id: string) =>
+    session(id, "lift", "Shoulders & arms", { priority: 4, regions: ["front_delts", "side_delts", "biceps"], exercises: [ex("Barbell Shoulder Press", 4, "5-6"), ex("Cable Lateral Raise"), ex("Barbell Curl")] });
+  const sessions = [
+    session("easy", "run", "Easy run + mobility", { priority: 5, runType: "Easy", miles: 4 }),
+    session("mp", "run", "MP intervals", { priority: 2, runType: "Marathon Pace", miles: 7 }),
+    session("push", "lift", "Push", { priority: 3, regions: ["chest", "triceps"], exercises: [ex("Incline Barbell Bench Press", 4, "5-6"), ex("Tricep Pushdown")] }),
+    session("pull", "lift", "Pull", { priority: 3, regions: ["lats", "mid_back"], exercises: [ex("Bent Over Barbell Row", 4, "5-6"), ex("Lat Pulldown")] }),
+    twin("sa1"),
+    twin("sa2"),
+    session("long", "run", "Long 13", { priority: 1, runType: "Long", miles: 13, taxesLegs: true }),
+  ];
+  const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[0], logs: emptyLogs() });
+  const at = (id: string) => WEEK.indexOf(days.find((d) => d.sessionId === id)!.date);
+  assert.ok(Math.abs(at("sa1") - at("sa2")) > 1, `same workout on days ${at("sa1")} and ${at("sa2")}`);
+});
+
+test("a day the scheduler fills with easy movement points at a session the caller can see", () => {
+  const sessions = WEEK_SESSIONS().slice(0, 4);
+  const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[0], logs: emptyLogs() });
+  for (const d of days) assert.ok(sessions.some((s) => s.id === d.sessionId), `${d.date} → ${d.sessionId}`);
+});

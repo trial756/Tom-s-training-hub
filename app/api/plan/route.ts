@@ -359,8 +359,12 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
     const prevDay = localDateKey(shiftDays(keyToDate(weekStart), -1));
     const currentBefore = { hard: hardLoggedOn(prevDay) ? [prevDay] : [], longs: longsLoggedOn(prevDay) };
 
+    // scheduleWeek adds a filler session for any day it can't fill; the same
+    // array goes on to the reconciler, or that day points at nothing
+    // (Dec 2026 simulation: a blank day, then a crash).
+    const currentSessions = [...(current.sessions ?? [])];
     const scheduled = scheduleWeek({
-      sessions: [...(current.sessions ?? [])],
+      sessions: currentSessions,
       weekDates,
       today: todayKey,
       logs,
@@ -370,7 +374,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
 
     // Falling behind shouldn't just reshuffle — the miles have to reappear.
     const reconciled = reconcileMileage({
-      sessions: [...(current.sessions ?? [])],
+      sessions: currentSessions,
       days: scheduled,
       today: todayKey,
       milesThisWeek: context.milesThisWeek,
@@ -437,9 +441,10 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
 
       if (week < weekStart) {
         // The past is read-only: show what was planned and what got logged.
+        const pastSessions = [...(stored?.sessions ?? [])];
         const days: PlanDay[] = stored
           ? scheduleWeek({
-              sessions: [...(stored.sessions ?? [])],
+              sessions: pastSessions,
               weekDates: dates,
               today: todayKey,
               logs,
@@ -459,7 +464,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
                 loggedLift: !!log?.hasWorkout,
               };
             });
-        results.push({ meta: { ...baseMeta, headline: stored?.headline ?? "", pending: false }, sessions: stored?.sessions ?? [], days });
+        results.push({ meta: { ...baseMeta, headline: stored?.headline ?? "", pending: false }, sessions: pastSessions, days });
         continue;
       }
 
@@ -489,8 +494,9 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       const eveDay = localDateKey(shiftDays(keyToDate(week), -1));
       const eveSession = reconciled.days.find((d) => d.date === eveDay && d.status !== "done" && d.sessionId);
       const eveS = eveSession ? reconciled.sessions.find((x) => x.id === eveSession.sessionId) : undefined;
+      const futureSessions = [...(stored.sessions ?? [])];
       const placed = scheduleWeek({
-        sessions: [...(stored.sessions ?? [])],
+        sessions: futureSessions,
         weekDates: dates,
         today: week,
         logs,
@@ -504,7 +510,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
         },
       });
       const futureReconciled = reconcileMileage({
-        sessions: [...(stored.sessions ?? [])],
+        sessions: futureSessions,
         days: placed,
         today: week,
         milesThisWeek: 0,
@@ -566,6 +572,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
 
     return NextResponse.json({ plan, context, mileage: { gap: reconciled.gap, added: reconciled.added, residual: reconciled.residual, note: reconciled.note } });
   } catch (err) {
+    if ((globalThis as { __TTH_SIM_DB__?: unknown }).__TTH_SIM_DB__) console.error(err);
     const message = err instanceof Error ? err.message : "Unknown error";
     return NextResponse.json({ error: message }, { status: 500 });
   }

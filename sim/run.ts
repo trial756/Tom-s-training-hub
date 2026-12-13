@@ -231,13 +231,17 @@ async function main() {
     const liftPart = (s: Session) => s.exercises.filter((e) => blockOf(e, hasRun(s as never)) === "main" || s.kind !== "run");
 
     const getPlan = async (): Promise<Plan | null> => {
+      const t0 = Date.now(), m0 = process.memoryUsage().rss;
       const res = await route.GET({ nextUrl: new URL("http://sim/api/plan") } as never);
+      if (process.env.SIM_MEM && (Date.now() - t0 > 2000 || process.memoryUsage().rss - m0 > 300e6)) console.error("SLOW GET", new Date().toISOString(), Date.now() - t0, "ms", Math.round((process.memoryUsage().rss - m0) / 1e6), "MB");
       const j = (await res.json()) as { plan?: Plan; error?: string };
       if (!j.plan) throw new Error(j.error ?? "no plan");
       return j.plan;
     };
     const post = async (q: string) => {
+      const t0 = Date.now(), m0 = process.memoryUsage().rss;
       const res = await route.POST({ nextUrl: new URL(`http://sim/api/plan?${q}`) } as never);
+      if (process.env.SIM_MEM && (Date.now() - t0 > 2000 || process.memoryUsage().rss - m0 > 300e6)) console.error("SLOW POST", q, new Date().toISOString(), Date.now() - t0, "ms", Math.round((process.memoryUsage().rss - m0) / 1e6), "MB");
       const j = (await res.json()) as { error?: string };
       if (j.error) throw new Error(j.error);
     };
@@ -270,6 +274,10 @@ async function main() {
         continue;
       }
       const plan: Plan = fetched!;
+      if (process.env.SIM_MEM) {
+        const sizes = ["week_plans", "workouts", "runs", "sync_state"].map((t) => `${t}=${db.table(t).length}/${Math.round(JSON.stringify(db.table(t)).length / 1024)}k`);
+        console.error(date, Math.round(process.memoryUsage().heapUsed / 1e6) + "MB rss " + Math.round(process.memoryUsage().rss / 1e6) + " ext " + Math.round(process.memoryUsage().external / 1e6) + " total " + Math.round(process.memoryUsage().heapTotal / 1e6), sizes.join(" "));
+      }
       const sById = new Map(plan.sessions.map((s) => [s.id, s]));
       const sOn = (d: string) => {
         const day = plan.days.find((x) => x.date === d);
@@ -294,7 +302,8 @@ async function main() {
         const prevUpcoming = prev >= date;
         if (prevUpcoming && isHard(ps as never) && isHard(s as never)) flag(d.date, "hard days back to back", `${ps?.title} then ${s?.title}`);
         if (prevUpcoming && isLong(s as never) && hasLegWork(ps as never) && !isHard(ps as never)) flag(d.date, "legs the day before the long run", `${ps?.title}`);
-        const prevLongMiles = isLong(ps as never) ? ps?.miles ?? 0 : 0;
+        // A long run already past counts only if it was run.
+        const prevLongMiles = prevUpcoming && isLong(ps as never) ? ps?.miles ?? 0 : 0;
         const loggedLong = (db.table("runs") as { logged_at: string; distance_miles: number }[]).some(
           (x) => new Date(x.logged_at).toLocaleDateString("en-CA") === prev && x.distance_miles >= 16
         );
