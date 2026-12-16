@@ -9,7 +9,10 @@ import type { Run, Workout } from "@/lib/types";
 import { formatDuration, formatLoggedAt, formatPace, localDateKey, loggedAtFor, summarizeExerciseNames } from "@/lib/format";
 import { notifyDataChanged } from "@/lib/refresh";
 import SetLogger from "@/components/SetLogger";
-import { TEMPLATES, buildTemplate, draftText, draftToExercises, type DraftExercise, type RecentSets } from "@/lib/workoutTemplates";
+import { TEMPLATES, buildTemplate, draftText, draftToExercises, workoutFromDraft, type DraftExercise, type RecentSets } from "@/lib/workoutTemplates";
+import { loadActiveWorkout, saveActiveWorkout, setCounts } from "@/lib/workoutSession";
+import { clearBackup } from "@/lib/workoutSync";
+import { useRouter } from "next/navigation";
 
 function todayISO(): string {
   return localDateKey(new Date());
@@ -18,6 +21,7 @@ function todayISO(): string {
 type RecentEntry = { kind: "workout"; item: Workout } | { kind: "run"; item: Run };
 
 export default function LogPage() {
+  const router = useRouter();
   const [date, setDate] = useState(todayISO());
   const [text, setText] = useState("");
   // Set by set (Tom, Nov 2026: "the manual log could look more like the other log"),
@@ -96,6 +100,26 @@ export default function LogPage() {
   }
 
   const ready = mode === "sets" ? draftToExercises(draft).length > 0 : !!text.trim();
+
+  // Doing it now rather than logging it after: the same exercises go to
+  // workout mode, with ticks, the rest timer and hold countdowns.
+  // A workout already under way (something ticked) is resumed, not replaced;
+  // one started and never touched gives way to this one.
+  const [inProgress, setInProgress] = useState(false);
+  useEffect(() => {
+    const cur = loadActiveWorkout();
+    setInProgress(!!cur && setCounts(cur).anyDone);
+  }, []);
+  function startLive() {
+    const cur = loadActiveWorkout();
+    if (cur && setCounts(cur).anyDone) {
+      router.push("/workout");
+      return;
+    }
+    if (cur) void clearBackup(cur.startedAt);
+    saveActiveWorkout(workoutFromDraft(title, date, draft), { keepTime: true });
+    router.push("/workout");
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -238,6 +262,11 @@ export default function LogPage() {
             onChange={(e) => setText(e.target.value)}
             disabled={submitting}
           />
+        )}
+        {mode === "sets" && draft.length > 0 && date === todayISO() && (
+          <button type="button" className="btn-secondary mt-3 min-h-[48px] w-full" disabled={submitting} onClick={startLive}>
+            {inProgress ? "Workout in progress — resume it →" : "▶ Start it now · tick sets, rest timer"}
+          </button>
         )}
         <button type="submit" className="btn-primary mt-3 w-full" disabled={submitting || !ready}>
           {submitting ? (mode === "sets" ? "Logging…" : "Parsing with AI…") : "Log Workout"}

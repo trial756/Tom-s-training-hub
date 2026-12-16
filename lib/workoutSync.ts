@@ -27,6 +27,13 @@ function markFinished(startedAt: number) {
   } catch {}
 }
 
+/** An undone discard: the workout may be backed up again. */
+export function unmarkFinished(startedAt: number) {
+  try {
+    localStorage.setItem(FINISHED_KEY, JSON.stringify(finishedList().filter((n) => n !== startedAt)));
+  } catch {}
+}
+
 /** Copies the workout to the server. Resolves to when it was saved, or null with no signal. */
 export async function backupWorkout(w: ActiveWorkout, opts: { keepalive?: boolean } = {}): Promise<number | null> {
   if (!w.exercises.length) return null;

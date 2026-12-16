@@ -22,8 +22,9 @@ import {
   type ActiveSet,
   type ActiveWorkout,
 } from "@/lib/workoutSession";
-import { backupWorkout, clearBackup, fetchBackup, pickWorkout } from "@/lib/workoutSync";
+import { backupWorkout, clearBackup, fetchBackup, pickWorkout, unmarkFinished } from "@/lib/workoutSync";
 import { blockLabel } from "@/lib/planner/blocks";
+import { TEMPLATES, buildTemplate, workoutFromDraft, type RecentSets } from "@/lib/workoutTemplates";
 
 const BACKUP_EVERY_MS = 30_000;
 
@@ -55,10 +56,20 @@ export default function WorkoutPage() {
   const [logged, setLogged] = useState<Logged | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const audio = useRef<AudioContext | null>(null);
+  // The workout just discarded, kept only for Undo. While it's set nothing is saved or backed up.
+  const discarded = useRef<ActiveWorkout | null>(null);
   // When the server last had a copy, and the change it had (updatedAt).
   const [backedUpAt, setBackedUpAt] = useState<number | null>(null);
   const backedVersion = useRef<number>(0);
   const [offline, setOffline] = useState(false);
+  // Last top set of every lift, so a day chip opens with real numbers.
+  const [recentSets, setRecentSets] = useState<RecentSets>({});
+  useEffect(() => {
+    fetch("/api/lifts")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.recent && setRecentSets(j.recent))
+      .catch(() => {});
+  }, []);
 
   // Resume the workout on the phone — or the server's copy if the phone lost
   // it or another device moved it on — else start an empty one.
@@ -84,7 +95,7 @@ export default function WorkoutPage() {
   latest.current = w;
   const backup = useCallback(async (keepalive = false) => {
     const cur = latest.current;
-    if (!cur || !cur.exercises.length || (cur.updatedAt ?? 0) <= backedVersion.current) return;
+    if (discarded.current || !cur || !cur.exercises.length || (cur.updatedAt ?? 0) <= backedVersion.current) return;
     const at = await backupWorkout(cur, { keepalive });
     if (at) {
       backedVersion.current = cur.updatedAt ?? at;
@@ -108,7 +119,8 @@ export default function WorkoutPage() {
 
   const update = useCallback((fn: (w: ActiveWorkout) => ActiveWorkout) => {
     setW((cur) => {
-      if (!cur) return cur;
+      // A discarded workout's timers mustn't write it back to the phone.
+      if (!cur || discarded.current) return cur;
       const next = { ...fn(cur), updatedAt: Date.now() };
       saveActiveWorkout(next, { keepTime: true });
       latest.current = next;
@@ -303,10 +315,43 @@ export default function WorkoutPage() {
     }));
   }
 
+  /** An empty workout started from the Log sheet picks a day the same way the Log page does. */
+  function applyTemplate(label: string) {
+    const t = TEMPLATES.find((x) => x.label === label);
+    if (!t) return;
+    const built = workoutFromDraft(t.title, localDateKey(new Date()), buildTemplate(t, recentSets));
+    update((x) => ({ ...x, title: built.title, exercises: built.exercises }));
+  }
+
   function addExercise() {
     if (!adding.trim()) return;
     update((x) => ({ ...x, exercises: [...x.exercises, newExercise(adding)] }));
     setAdding("");
+  }
+
+  // Discard takes effect at once — the phone's copy and the backup both go —
+  // and Undo puts it back. It used to wait for the 5-second toast, so leaving
+  // the screen in that time kept the workout (Tom, Dec 2026: "it holds the
+  // workout and doesn't want to discard").
+  function discard() {
+    if (!w) return;
+    discarded.current = w;
+    saveActiveWorkout(null);
+    void clearBackup(w.startedAt);
+    setDiscarding(true);
+  }
+  function undoDiscard() {
+    const back = discarded.current;
+    discarded.current = null;
+    setDiscarding(false);
+    if (!back) return;
+    unmarkFinished(back.startedAt);
+    const restored = { ...back, updatedAt: Date.now() };
+    saveActiveWorkout(restored, { keepTime: true });
+    latest.current = restored;
+    backedVersion.current = 0;
+    setW(restored);
+    void backup();
   }
 
   const adjustRest = (delta: number) =>
@@ -412,6 +457,24 @@ export default function WorkoutPage() {
           <button type="button" className="btn-primary min-h-[48px] w-full" onClick={() => update((x) => resumeWorkout(x))}>
             Resume
           </button>
+        </div>
+      )}
+
+      {w.exercises.length === 0 && (
+        <div className="mb-3">
+          <p className="mb-2 text-sm text-muted">Pick a day to start from your usual lifts, or add exercises below.</p>
+          <div className="flex flex-wrap gap-2">
+            {TEMPLATES.map((t) => (
+              <button
+                key={t.label}
+                type="button"
+                className="min-h-[44px] rounded-full border border-base-600 bg-base-800 px-3.5 text-sm font-medium text-gray-300"
+                onClick={() => applyTemplate(t.label)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -592,7 +655,7 @@ export default function WorkoutPage() {
           {saving ? "Logging…" : done > 0 ? `Finish & log ${done} set${done === 1 ? "" : "s"}` : "Finish & log"}
         </button>
         {error && <p className="text-sm text-danger">{error}</p>}
-        <button type="button" className="min-h-[44px] w-full text-sm text-faint" onClick={() => setDiscarding(true)} disabled={saving}>
+        <button type="button" className="min-h-[44px] w-full text-sm text-faint" onClick={discard} disabled={saving || discarding}>
           Discard workout
         </button>
       </div>
@@ -657,12 +720,8 @@ export default function WorkoutPage() {
       {discarding && (
         <UndoToast
           label="Workout discarded"
-          onUndo={() => setDiscarding(false)}
-          onExpire={() => {
-            if (w) void clearBackup(w.startedAt);
-            saveActiveWorkout(null);
-            router.push("/");
-          }}
+          onUndo={undoDiscard}
+          onExpire={() => router.push("/")}
         />
       )}
     </div>
