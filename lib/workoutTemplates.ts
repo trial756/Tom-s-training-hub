@@ -1,5 +1,6 @@
 import { exerciseKey } from "@/lib/exerciseNames";
-import { firstNumber, holdSeconds, isTimed } from "@/lib/workoutSession";
+import { cueFor } from "@/lib/exerciseCues";
+import { firstNumber, holdSeconds, isTimed, restFor, sidesFor, type ActiveExercise, type ActiveWorkout } from "@/lib/workoutSession";
 
 // ── Quick-start templates for the Log page ────────────────────────────
 //
@@ -166,4 +167,31 @@ export function draftText(title: string, draft: DraftExercise[], notes = ""): st
         .join(", ")}`
   );
   return [title, ...lines, notes.trim()].filter(Boolean).join("\n");
+}
+
+/**
+ * The Log page's exercises as a live workout — the same ticks, rest timer and
+ * hold countdowns as a planned session (Tom, Dec 2026: an unplanned workout
+ * got the exercises but nothing to tick or time).
+ */
+export function workoutFromDraft(title: string, date: string, draft: DraftExercise[]): ActiveWorkout {
+  const exercises: ActiveExercise[] = draft
+    .filter((e) => e.name.trim())
+    .map((e) => {
+      const reps = e.sets[0]?.reps ?? "";
+      const repsText = e.timed ? `${reps || 30}s` : reps;
+      return {
+        id: uid(),
+        name: e.name.trim(),
+        target: null,
+        note: null,
+        cue: cueFor(e.name),
+        restSec: e.timed ? 45 : restFor(repsText, e.name),
+        timed: e.timed,
+        sides: sidesFor(repsText, e.name),
+        block: "main" as const,
+        sets: (e.sets.length ? e.sets : [{ weight: "", reps: "" }]).map((st) => ({ weight: st.weight, reps: st.reps, done: false })),
+      };
+    });
+  return { version: 1, date, title, startedAt: Date.now(), exercises, restEndsAt: null, restTotal: null, updatedAt: Date.now() };
 }
