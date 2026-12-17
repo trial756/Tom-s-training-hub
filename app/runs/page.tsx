@@ -1,7 +1,8 @@
 "use client";
 
 import { postOrQueue } from "@/lib/outbox";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { unusualRun } from "@/lib/runSanity";
 import PageHeader from "@/components/PageHeader";
 import CoachingNote from "@/components/CoachingNote";
 import Spinner from "@/components/Spinner";
@@ -127,6 +128,10 @@ export default function RunsPage() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Numbers that can't be right (a typo like 40 for 4.0) — asked about before saving.
+  const [unusual, setUnusual] = useState<string | null>(null);
+  const confirmUnusual = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [lastSaved, setLastSaved] = useState<Run | null>(null);
   const [savedOffline, setSavedOffline] = useState<string | null>(null);
   const [recent, setRecent] = useState<Run[]>([]);
@@ -259,6 +264,7 @@ export default function RunsPage() {
 
   function updateField<K extends keyof FormState>(key: K, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setUnusual(null);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -299,11 +305,30 @@ export default function RunsPage() {
       // An edit keeps its original time unless the date itself moved.
       if (!editing || date !== localDateKey(new Date(editing.logged_at))) payload.logged_at = loggedAtFor(date);
 
+      // Garmin's own numbers aren't typed, so only hand-entered runs are checked.
+      if (!reviewing) {
+        if (confirmUnusual.current) payload.confirm_unusual = true;
+        else {
+          const miles = Number(String(form.distance).replace(",", ".").match(/\d+(\.\d+)?/)?.[0] ?? NaN);
+          const odd = unusualRun({
+            distance_miles: Number.isFinite(miles) ? miles : null,
+            duration_seconds: payload.duration_seconds as number | null,
+            pace_seconds_per_mile: payload.pace_seconds_per_mile as number | null,
+          });
+          if (odd) {
+            setUnusual(odd);
+            return;
+          }
+        }
+      }
+      confirmUnusual.current = false;
+      setUnusual(null);
+
       const wasReviewing = !!reviewing;
       // A new run can wait on the phone without signal; edits and Garmin
       // confirmations need the server there and then.
       if (!reviewing && !editing) {
-        const result = await postOrQueue<{ run: Run }>("/api/runs", payload, {
+        const result = await postOrQueue<{ run: Run; duplicate?: boolean }>("/api/runs", payload, {
           kind: "run",
           label: `Run · ${form.distance ? `${form.distance} mi` : runType || "entry"}`,
         });
@@ -313,6 +338,7 @@ export default function RunsPage() {
           return;
         }
         if (!result.ok) throw new Error(result.error);
+        if (result.data.duplicate) setSavedOffline("Already logged \u2014 this run was saved earlier today, so it wasn\u2019t added twice.");
         setLastSaved(result.data.run);
         notifyDataChanged("run");
         setTodayPlan(null);
@@ -524,7 +550,7 @@ export default function RunsPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="px-4">
+      <form ref={formRef} onSubmit={handleSubmit} className="px-4">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div className="flex-1">
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">Date</label>
@@ -532,6 +558,7 @@ export default function RunsPage() {
               type="date"
               className="input-field"
               value={date}
+              max={todayISO()}
               onChange={(e) => setDate(e.target.value)}
               disabled={submitting}
             />
@@ -653,6 +680,21 @@ export default function RunsPage() {
             ? "Save changes"
             : "Log Run"}
         </button>
+        {unusual && (
+          <div className="mt-2 rounded-lg border border-danger/40 p-3 text-sm">
+            <p className="text-danger">{unusual}</p>
+            <button
+              type="button"
+              className="mt-2 min-h-[44px] text-muted underline"
+              onClick={() => {
+                confirmUnusual.current = true;
+                formRef.current?.requestSubmit();
+              }}
+            >
+              It&rsquo;s right — save anyway
+            </button>
+          </div>
+        )}
         {error && <p className="mt-2 text-sm text-danger">{error}</p>}
         {savedOffline && <p className="mt-2 text-sm text-fuel">{savedOffline}</p>}
       </form>

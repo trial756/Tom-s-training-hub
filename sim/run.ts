@@ -35,7 +35,9 @@ type Action =
   | { kind: "liftOnly" }
   | { kind: "runOnly" }
   | { kind: "wrongLift"; why: string } // an upper push day instead of what was planned
-  | { kind: "easyInstead"; why: string }; // key run logged as an easy run
+  | { kind: "easyInstead"; why: string } // key run logged as an easy run
+  | { kind: "junk"; text: string } // logs something that isn't training ("15 min couch sitting")
+  | { kind: "fault"; fault: "typo" | "tomorrow" | "double" | "blankSets" | "deleteYesterday" }; // a mistake in the log itself
 
 interface Persona {
   name: string;
@@ -52,6 +54,8 @@ interface Persona {
   open?: [number, number];
   /** When the day's training is logged (local hour) — default 18 (runs at 7). */
   logHour?: number;
+  /** Doesn't start the race (race day skipped like any other day). */
+  dns?: boolean;
   /** Days the app isn't opened at all; the athlete still trains (an easy 4 mi). */
   appOff?: (date: string) => boolean;
 }
@@ -148,6 +152,27 @@ const PERSONAS: Persona[] = [
     decide: () => ({ kind: "planned" }),
   },
   {
+    name: "junkLogs",
+    about: "One day in five skips the session and logs something that isn't training instead (couch sitting, a nap, a joke) — saved, never counted.",
+    decide: ({ r }) =>
+      r() < 0.2 ? { kind: "junk", text: ["15 min couch sitting", "napped 2 hours", "watched football 3h", "lol nothing", "drove to Dallas"][Math.floor(r() * 5)] } : { kind: "planned" },
+  },
+  {
+    name: "faultyLogs",
+    about: "Trains as planned but one day in five gets the log itself wrong: a run typed 10× too long, a log dated tomorrow, the same run logged twice, a lift with blank sets, or yesterday's log deleted.",
+    decide: ({ r }) => {
+      if (r() >= 0.2) return { kind: "planned" };
+      const faults = ["typo", "tomorrow", "double", "blankSets", "deleteYesterday"] as const;
+      return { kind: "fault", fault: faults[Math.floor(r() * faults.length)] };
+    },
+  },
+  {
+    name: "dns",
+    about: "Random misses, and doesn't start the Dallas Marathon (race day skipped, nothing logged).",
+    dns: true,
+    decide: ({ r }) => (r() < 0.15 ? { kind: "skip", why: "random miss" } : { kind: "planned" }),
+  },
+  {
     name: "sloppyAI",
     about: "A perfect athlete with a sloppy planner — isolates what the code fixes from what the model gets wrong.",
     noise: { badDayPrefs: 1, runWithoutMiles: 0.6, dropLongRun: 0.3, extraSession: 0.5, stretchMidLift: 1 },
@@ -174,6 +199,7 @@ async function main() {
   const { firstNumber, holdSeconds, isTimed } = await import("@/lib/workoutSession");
   const { blockForWeek, DEFAULT_GOALS } = await import("@/lib/goals");
   const { recoveryCapsFor } = await import("@/lib/planner/raceDays");
+  const { unusualRun } = await import("@/lib/runSanity");
 
   const summaries: string[] = [];
 
@@ -191,6 +217,8 @@ async function main() {
     const actions: { date: string; planned: string | null; did: string }[] = [];
     const pendingLogs: { at: string; date: string; workout?: Record<string, unknown>; run?: Record<string, unknown> }[] = [];
     let missedYesterday = false;
+    const junkDays = new Set<string>();
+    const local = (iso: string) => new Date(iso).toLocaleDateString("en-CA");
     let clientSeq = 0;
 
     const tag = (name: string, regions: string[]) => {
@@ -289,6 +317,9 @@ async function main() {
       const upcoming = plan.days.filter((d) => d.date >= date);
       const flag = (d: string, rule: string, detail: string) =>
         violations.push({ date, rule, detail: `${d}: ${detail}`, warned: !!plan.days.find((x) => x.date === d)?.warning });
+      for (const d of plan.days)
+        if (junkDays.has(d.date) && d.date < date && (d.status === "done" || d.loggedLift))
+          flag(d.date, "a non-training log counted as training", `${sOn(d.date)?.title} shown ${d.status}`);
       const ids = new Map<string, string>();
       for (const d of upcoming) {
         const s = sOn(d.date);
@@ -361,7 +392,7 @@ async function main() {
       // ── The athlete's day ──
       const today = sOn(date);
       const tomorrow = sOn(addDays(date, 1));
-      const forced = today?.run?.type === "Race";
+      const forced = today?.run?.type === "Race" && !persona.dns;
       const act = forced ? ({ kind: "planned" } as Action) : persona.decide({ date, today, tomorrow, r });
       const late = persona.lateDays ? persona.lateDays(date, r) : 0;
       const logs: { workout?: Record<string, unknown>; run?: Record<string, unknown> }[] = [];
@@ -407,7 +438,45 @@ async function main() {
         });
         did += " + extra pull";
       }
-      missedYesterday = act.kind === "skip";
+      else if (act.kind === "junk") {
+        // What the parser stores for a non-training entry: no exercises, flagged.
+        logs.push({ workout: { logged_at: loggedAt(date, 18), raw_text: act.text, summary: act.text, exercises: [], muscle_groups: [], type: "other", calories_burned_est: null, total_duration_min: 15, counts_as_training: false, not_training_reason: "Not exercise", client_id: `c${++clientSeq}` } });
+        junkDays.add(date);
+        did = `junk log: ${act.text}`;
+      }
+      else if (act.kind === "fault") {
+        const f = act.fault;
+        did = `${doSession(today)} — fault: ${f}`;
+        if (f === "typo") {
+          const run = logs.find((l) => l.run)?.run;
+          if (run) {
+            run.distance_miles = Number(run.distance_miles) * 10;
+            // The Runs form catches it (lib/runSanity) and the athlete fixes the distance.
+            if (unusualRun(run as never)) run.distance_miles = Number(run.distance_miles) / 10;
+            else did += " (not caught)";
+          }
+        } else if (f === "tomorrow") {
+          for (const l of logs) {
+            const row = l.workout ?? l.run!;
+            row.logged_at = new Date(Date.parse(String(row.logged_at)) + 86400000).toISOString();
+          }
+        } else if (f === "double") {
+          const run = logs.find((l) => l.run)?.run;
+          // The second entry is dropped by POST /api/runs (same day, distance and time).
+          if (run) did += " (second entry dropped)";
+        } else if (f === "blankSets") {
+          const w = logs.find((l) => l.workout)?.workout as { exercises: { name: string; sets: unknown[] }[] } | undefined;
+          if (w) w.exercises = [...w.exercises.map((e, i) => (i === 0 ? { ...e, sets: [{ reps: null, weight: null }] } : e)), { name: "", sets: [] }];
+        } else if (f === "deleteYesterday") {
+          const y = addDays(date, -1);
+          for (const t of ["workouts", "runs"]) {
+            const rows = db.table(t);
+            const i = rows.findIndex((x) => local(String(x.logged_at)) === y);
+            if (i >= 0) rows.splice(i, 1);
+          }
+        }
+      }
+      missedYesterday = act.kind === "skip" || act.kind === "junk";
       actions.push({ date, planned: today?.title ?? null, did });
       if (late > 0) for (const l of logs) pendingLogs.push({ at: addDays(date, late), date, ...l });
       else
@@ -422,7 +491,6 @@ async function main() {
     const plans = db.table("week_plans") as { week_start: string; context?: { marathon?: { weeklyMileage: number; longRunMiles: number; isRaceWeek: boolean } | null; program?: { run: { weeklyMiles: number; longRunMiles: number | null }; label: string } | null; recovery?: { maxWeekMiles: number } | null; strengthDose?: { liftSessions: number } } }[];
     const runs = db.table("runs") as { logged_at: string; distance_miles: number; run_type: string }[];
     const workouts = db.table("workouts") as { logged_at: string; exercises: { name: string }[] }[];
-    const local = (iso: string) => new Date(iso).toLocaleDateString("en-CA");
     for (let ws = from; ws <= to; ws = addDays(ws, 7)) {
       if (dowOf(ws) !== 0) {
         ws = addDays(ws, -dowOf(ws));

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FUTURE_DATE_ERROR, futureDated } from "@/lib/logDate";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseWorkoutEntry } from "@/lib/anthropic";
 import { buildWorkoutHistoryContext, recordExerciseMuscles, sanitizeExercises } from "@/lib/workoutLog";
@@ -24,7 +25,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const db = supabaseAdmin();
     const update: Record<string, unknown> = {};
 
+    if (futureDated(body.logged_at)) return NextResponse.json({ error: FUTURE_DATE_ERROR }, { status: 422 });
     if (typeof body.logged_at === "string" && body.logged_at) update.logged_at = body.logged_at;
+    // "Count it anyway" / "don't count this": the athlete overrules the parser.
+    if (typeof body.counts_as_training === "boolean") {
+      update.counts_as_training = body.counts_as_training;
+      if (body.counts_as_training) update.not_training_reason = null;
+    }
 
     if (typeof body.text === "string" && body.text.trim()) {
       const parsed = await parseWorkoutEntry(body.text, await buildWorkoutHistoryContext());
@@ -42,8 +49,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         calories_burned_est: parsed.calories_burned_est,
         summary: parsed.summary,
         weekly_note: parsed.weekly_note,
+        counts_as_training: parsed.counts_as_training !== false,
+        not_training_reason: parsed.counts_as_training === false ? parsed.not_training_reason ?? null : null,
       });
-      await recordExerciseMuscles(parsed);
+      if (parsed.counts_as_training !== false) await recordExerciseMuscles(parsed);
     } else {
       if (body.exercises !== undefined) update.exercises = sanitizeExercises(body.exercises);
       if (body.notes !== undefined) update.notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null;

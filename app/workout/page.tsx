@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import UndoToast from "@/components/UndoToast";
+import NotTrainingNote from "@/components/NotTrainingNote";
 import { localDateKey, loggedAtFor } from "@/lib/format";
 import { notifyDataChanged } from "@/lib/refresh";
 import { postOrQueue } from "@/lib/outbox";
@@ -40,6 +41,9 @@ const clock = (sec: number) => {
 };
 
 interface Logged {
+  id?: string;
+  counts_as_training?: boolean;
+  not_training_reason?: string | null;
   summary: string | null;
   coaching_feedback: string | null;
   vs_last_time: string | null;
@@ -395,6 +399,7 @@ export default function WorkoutPage() {
         <h1 className="text-2xl font-bold text-ink">Logged ✓</h1>
         <div className="card space-y-3">
           {logged.summary && <p className="text-base font-semibold text-ink">{logged.summary}</p>}
+          <NotTrainingNote id={logged.id} countsAsTraining={logged.counts_as_training} reason={logged.not_training_reason} />
           {logged.coaching_feedback && <p className="text-sm text-gray-300">{logged.coaching_feedback}</p>}
           {logged.vs_last_time && (
             <div className="rounded-lg bg-base-800 p-3">

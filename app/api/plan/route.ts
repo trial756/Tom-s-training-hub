@@ -67,7 +67,7 @@ function toSessions(generated: GeneratedSession[]): PlanSession[] {
 
 /** Every exercise name ever logged, normalized — what makes a movement "new". */
 async function loggedExerciseNames(): Promise<Set<string>> {
-  const { data } = await supabaseAdmin().from("workouts").select("exercises");
+  const { data } = await supabaseAdmin().from("workouts").select("exercises").eq("counts_as_training", true);
   const names = new Set<string>();
   for (const w of data ?? []) {
     for (const ex of (w.exercises ?? []) as { name?: string }[]) {
@@ -139,6 +139,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       db
         .from("workouts")
         .select("logged_at, exercises, muscle_groups, summary")
+        .eq("counts_as_training", true)
         .gte("logged_at", historyStart.toISOString())
         .order("logged_at", { ascending: false }),
       db

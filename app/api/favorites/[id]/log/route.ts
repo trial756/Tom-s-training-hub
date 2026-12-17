@@ -31,6 +31,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         duration_minutes: d.duration_minutes ?? null,
         notes: d.notes ?? null,
         coaching_feedback: d.coaching_feedback ?? null,
+        // A starred entry that wasn't training stays not-training when re-logged.
+        counts_as_training: d.counts_as_training !== false,
+        not_training_reason: d.not_training_reason ?? null,
         logged_at: now,
       })
       .select()

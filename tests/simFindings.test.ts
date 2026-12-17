@@ -222,3 +222,47 @@ test("the long run doesn't take the Sunday after a Saturday of leg lifting", () 
   const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[0], logs: emptyLogs(), before: { hard: [], longs: [], legs: ["2026-10-31"] } });
   assert.notEqual(days.find((d) => d.sessionId === "long")!.date, WEEK[0]);
 });
+
+test("two sessions logged on one day both count — the made-up one isn't served again", () => {
+  // Monday was Push; Tuesday's log has Tuesday's Pull and Monday's Push
+  // (logged a day late, or made up beside the day's own session).
+  const sessions = WEEK_SESSIONS();
+  const prior = { push: WEEK[1], pull: WEEK[2], mp: WEEK[3], sh: WEEK[4], easy: WEEK[5], long: WEEK[6], walk: WEEK[0] };
+  const logs = emptyLogs();
+  logs[WEEK[0]] = { hasWorkout: true, hasRun: false, summary: "", regions: [], names: ["Walk"], runs: [] };
+  logs[WEEK[2]] = {
+    hasWorkout: true, hasRun: false, summary: "", regions: ["lats", "mid_back", "biceps", "chest", "triceps"],
+    names: ["Bent Over Barbell Row", "Lat Pulldown", "Barbell Curl", "Incline Barbell Bench Press", "Dumbbell Incline Press", "Tricep Pushdown"],
+    runs: [],
+  };
+  const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[3], logs, priorAssignments: prior });
+  const ahead = days.filter((d) => d.date >= WEEK[3]).map((d) => sessions.find((s) => s.id === d.sessionId)?.title);
+  assert.ok(!ahead.includes("Push"), `Push served again: ${ahead.join(", ")}`);
+  assert.ok(!ahead.includes("Pull"), `Pull served again: ${ahead.join(", ")}`);
+});
+
+test("two sessions sharing lifts aren't both credited off the same work", () => {
+  const all = WEEK_SESSIONS();
+  const sessions = [
+    ...all.filter((s) => ["push", "pull", "easy"].includes(s.id)),
+    session("push2", "lift", "Push volume", { priority: 6, regions: ["chest", "triceps"], exercises: [ex("Incline Barbell Bench Press", 3, "8-10"), ex("Dumbbell Incline Press"), ex("Cable Fly")] }),
+  ];
+  const prior = { push: WEEK[2] };
+  const logs = emptyLogs();
+  logs[WEEK[2]] = { hasWorkout: true, hasRun: false, summary: "", regions: ["chest", "triceps"], names: ["Incline Barbell Bench Press", "Dumbbell Incline Press", "Tricep Pushdown"], runs: [] };
+  const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[3], logs, priorAssignments: prior });
+  const ahead = days.filter((d) => d.date >= WEEK[3]).map((d) => d.sessionId);
+  assert.ok(ahead.includes("push2"), "the second push session was wrongly counted done");
+});
+
+test("a day is hard by what was logged — a key run on an easy day keeps the next day's heavy legs off", () => {
+  const sessions = WEEK_SESSIONS();
+  // Tuesday was given the easy run; tempo was logged instead.
+  const prior = { walk: WEEK[0], push: WEEK[1], easy: WEEK[2] };
+  const logs = emptyLogs();
+  logs[WEEK[0]] = { hasWorkout: true, hasRun: false, summary: "", regions: [], names: ["Walk"], runs: [] };
+  logs[WEEK[1]] = { hasWorkout: true, hasRun: false, summary: "", regions: ["chest", "triceps"], names: ["Incline Barbell Bench Press", "Dumbbell Incline Press", "Tricep Pushdown"], runs: [] };
+  logs[WEEK[2]] = { hasWorkout: false, hasRun: true, summary: "", regions: [], runs: [{ type: "Tempo", miles: 6 }] };
+  const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[3], logs, priorAssignments: prior });
+  assert.notEqual(titleOn(days, sessions, WEEK[3]), "MP + Lower", "heavy legs + MP the day after a logged tempo");
+});

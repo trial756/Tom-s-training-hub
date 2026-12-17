@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
       db
         .from("workouts")
         .select("logged_at, type, muscle_groups, duration_minutes")
+        .eq("counts_as_training", true)
         .gte("logged_at", start.toISOString())
         .order("logged_at", { ascending: false }),
       db

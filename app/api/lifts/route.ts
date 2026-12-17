@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const db = supabaseAdmin();
   const [workouts, weight] = await Promise.all([
-    db.from("workouts").select("logged_at, exercises").order("logged_at"),
+    db.from("workouts").select("logged_at, exercises").eq("counts_as_training", true).order("logged_at"),
     db.from("weigh_ins").select("weight_lb").order("date", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (workouts.error) return NextResponse.json({ error: workouts.error.message }, { status: 500 });

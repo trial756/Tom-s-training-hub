@@ -91,7 +91,7 @@ export default function WorkoutEditor({
     <div className="space-y-3">
       <div>
         <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">Date</label>
-        <input type="date" className="input-field" value={date} onChange={(e) => setDate(e.target.value)} disabled={saving} />
+        <input type="date" className="input-field" value={date} max={localDateKey(new Date())} onChange={(e) => setDate(e.target.value)} disabled={saving} />
       </div>
 
       {reparsing ? (
