@@ -20,7 +20,7 @@ export async function loadWaterDay(day: string): Promise<WaterDay> {
   const [water, runs, workouts, weight, planned] = await Promise.all([
     db.from("water_logs").select("id, logged_at, oz").gte("logged_at", from).lt("logged_at", to).order("logged_at"),
     db.from("runs").select("logged_at, duration_seconds, temp_f").gte("logged_at", from).lt("logged_at", to),
-    db.from("workouts").select("logged_at").gte("logged_at", from).lt("logged_at", to),
+    db.from("workouts").select("logged_at").eq("counts_as_training", true).gte("logged_at", from).lt("logged_at", to),
     db.from("weigh_ins").select("weight_lb").order("date", { ascending: false }).limit(1).maybeSingle(),
     plannedFor(day).catch(() => null),
   ]);

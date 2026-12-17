@@ -140,6 +140,9 @@ export interface ParsedWorkout {
   calories_burned_est: number | null;
   summary: string;
   weekly_note: string | null;
+  /** False for an entry that isn't training (Tom, Dec 2026: "15 min of couch sitting"). Saved, never counted. */
+  counts_as_training?: boolean;
+  not_training_reason?: string | null;
 }
 
 // Shared by the workout and run coaching schemas — the "Vs Last Time" and
@@ -227,6 +230,17 @@ const workoutSchema = {
     },
     calories_burned_est: { type: ["integer", "null"], description: "Estimated calories burned, based on type/duration/intensity." },
     summary: { type: "string", description: "A short one-line summary for list views, e.g. 'Chest & Triceps — 5 exercises, 42 min'." },
+    counts_as_training: {
+      type: "boolean",
+      description:
+        "False when the entry isn't training at all — sitting, lying down, driving, sleeping, eating, screen time, a " +
+        "joke or nonsense. True for any real exercise, sport, mobility, stretching, yoga, a deliberate walk, hike or " +
+        "physical labour (yard work, moving furniture). When unsure, true.",
+    },
+    not_training_reason: {
+      type: ["string", "null"],
+      description: "When counts_as_training is false: one short, light sentence saying why it won't count. Else null.",
+    },
     coaching_feedback: {
       type: "string",
       description:
@@ -253,6 +267,8 @@ const workoutSchema = {
     "intensity",
     "calories_burned_est",
     "summary",
+    "counts_as_training",
+    "not_training_reason",
     "coaching_feedback",
     "vs_last_time",
     "adjustments",
@@ -280,6 +296,9 @@ export async function parseWorkoutEntry(text: string, historyContext: string, pl
       "Use one of them when it's the same movement and equipment; keep a different grip, implement or one-arm " +
       "version as its own name. A pec dec used for the shoulders (\"pec dec deltoid/delt flys\", reverse pec dec) is " +
       "Rear Delt Fly, never Pec Dec Fly (that's the chest version); cable flys are their own lift, not Pec Dec Fly.\n\n" +
+      "Some entries aren't training at all (\"15 min of couch sitting\", \"drove to work\", a joke). Set counts_as_training " +
+      "false for those: no exercises, no muscle groups, type other, intensity low, calories null, and keep the coaching to " +
+      "one friendly line. It's saved but never counts toward the plan, stats or targets.\n\n" +
       todayContext(),
     userText:
       `New workout entry to parse:\n"${text}"\n\n` +

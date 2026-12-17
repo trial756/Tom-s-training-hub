@@ -28,6 +28,9 @@ export interface Workout {
   calories_burned_est: number | null;
   summary: string | null;
   weekly_note: string | null;
+  /** False for an entry that isn't training ("15 min of couch sitting"): kept in History, never counted. */
+  counts_as_training?: boolean;
+  not_training_reason?: string | null;
 }
 
 export const RUN_TYPES = ["Easy", "Long", "Tempo", "Marathon Pace", "Interval", "Race", "Other"] as const;

@@ -72,7 +72,7 @@ export async function buildMealDayContext(loggedAt: string): Promise<string> {
     const [meals, runs, workouts, weight, planned, plannedTomorrow, foods, corrections, water, calories, month] = await Promise.all([
       db.from("meals").select("logged_at, meal_type, summary, raw_text, calories, protein_g, carbs_g, fat_g").gte("logged_at", from).lt("logged_at", to).order("logged_at"),
       db.from("runs").select("logged_at, run_type, distance_miles, summary").gte("logged_at", shiftDays(at, -1).toISOString()).lt("logged_at", to),
-      db.from("workouts").select("logged_at, summary").gte("logged_at", shiftDays(at, -1).toISOString()).lt("logged_at", to),
+      db.from("workouts").select("logged_at, summary").eq("counts_as_training", true).gte("logged_at", shiftDays(at, -1).toISOString()).lt("logged_at", to),
       db.from("weigh_ins").select("weight_lb").order("date", { ascending: false }).limit(1).maybeSingle(),
       plannedFor(dayKey).catch(() => null),
       plannedFor(localDateKey(shiftDays(at, 1))).catch(() => null),

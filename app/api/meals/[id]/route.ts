@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FUTURE_DATE_ERROR, futureDated } from "@/lib/logDate";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { changedItems, foodFromItem, foodKey, totalsOf, type Food } from "@/lib/foods";
 import type { MealItem } from "@/lib/types";
@@ -43,6 +44,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const summary = items.map((i) => i.name).join(", ");
   const update: Record<string, unknown> = { items, ...totalsOf(items), summary };
   if (typeof body?.meal_type === "string" && MEAL_TYPES.includes(body.meal_type)) update.meal_type = body.meal_type;
+  if (futureDated(body?.logged_at)) return NextResponse.json({ error: FUTURE_DATE_ERROR }, { status: 422 });
   if (typeof body?.logged_at === "string" && !Number.isNaN(Date.parse(body.logged_at))) update.logged_at = body.logged_at;
   if (typeof body?.notes === "string") update.notes = body.notes.trim().slice(0, 1000) || null;
   if (changed.length) {

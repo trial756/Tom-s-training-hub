@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FUTURE_DATE_ERROR, futureDated } from "@/lib/logDate";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseMealEntry } from "@/lib/anthropic";
 import { reconcileItems } from "@/lib/mealItems";
@@ -84,6 +85,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Describe the meal or add a photo." }, { status: 400 });
     }
 
+    if (futureDated(body.logged_at)) return NextResponse.json({ error: FUTURE_DATE_ERROR }, { status: 422 });
     const loggedAt: string = typeof body.logged_at === "string" ? body.logged_at : new Date().toISOString();
     // The day so far, so feedback treats this meal as part of the day.
     const dayContext = await buildMealDayContext(loggedAt);

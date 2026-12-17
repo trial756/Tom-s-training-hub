@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import Spinner from "@/components/Spinner";
 import CoachingNote from "@/components/CoachingNote";
+import NotTrainingNote from "@/components/NotTrainingNote";
 import UndoToast from "@/components/UndoToast";
 import WorkoutEditor from "@/components/WorkoutEditor";
 import Link from "next/link";
@@ -435,6 +436,9 @@ function HistoryCard({
             </ul>
           )}
 
+          {kind === "workout" && (
+            <NotTrainingNote id={item.id} countsAsTraining={item.counts_as_training} reason={item.not_training_reason} />
+          )}
           {kind !== "meal" ? (
             <CoachingNote feedback={item.coaching_feedback} vsLastTime={item.vs_last_time} adjustments={item.adjustments} />
           ) : (

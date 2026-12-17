@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 
     const db = supabaseAdmin();
     const [workoutsRes, runsRes, lookupRes] = await Promise.all([
-      db.from("workouts").select("logged_at, exercises, muscle_groups").gte("logged_at", start.toISOString()),
+      db.from("workouts").select("logged_at, exercises, muscle_groups").eq("counts_as_training", true).gte("logged_at", start.toISOString()),
       db.from("runs").select("logged_at, distance_miles").gte("logged_at", start.toISOString()),
       db.from("exercise_muscles").select("key, primary_muscles, secondary_muscles"),
     ]);

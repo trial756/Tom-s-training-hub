@@ -16,7 +16,7 @@ export async function GET() {
   const from = shiftDays(today, -(28 + HISTORY_DAYS));
   const [runs, workouts, checkins, garmin] = await Promise.all([
     db.from("runs").select("logged_at, run_type, duration_seconds, feel, load:garmin_data->trainingLoad").gte("logged_at", from.toISOString()),
-    db.from("workouts").select("logged_at, duration_minutes, intensity").gte("logged_at", from.toISOString()),
+    db.from("workouts").select("logged_at, duration_minutes, intensity").eq("counts_as_training", true).gte("logged_at", from.toISOString()),
     db.from("readiness_checkins").select("day, sleep, energy, soreness, note").gte("day", localDateKey(shiftDays(today, -HISTORY_DAYS))),
     db.from("garmin_daily").select("day, bb_high, hrv_last_night, hrv_weekly_avg").gte("day", localDateKey(shiftDays(today, -HISTORY_DAYS))),
   ]);

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FUTURE_DATE_ERROR, futureDated } from "@/lib/logDate";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { composeRunSummary, normalizeRunBody } from "@/lib/runInput";
+import { unusualRun } from "@/lib/runSanity";
 import { ignoreGarminId } from "@/lib/runReview";
 
 export const runtime = "nodejs";
@@ -21,7 +23,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const { id } = await params;
     const body = await req.json();
+    if (futureDated(body.logged_at)) return NextResponse.json({ error: FUTURE_DATE_ERROR }, { status: 422 });
     const { structured, shoes } = normalizeRunBody(body);
+    const unusual = body.confirm_unusual ? null : unusualRun(structured);
+    if (unusual) return NextResponse.json({ error: unusual, unusual: true }, { status: 422 });
     const summary = composeRunSummary(structured);
 
     const update: Record<string, unknown> = {

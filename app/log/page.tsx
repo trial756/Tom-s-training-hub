@@ -9,6 +9,7 @@ import type { Run, Workout } from "@/lib/types";
 import { formatDuration, formatLoggedAt, formatPace, localDateKey, loggedAtFor, summarizeExerciseNames } from "@/lib/format";
 import { notifyDataChanged } from "@/lib/refresh";
 import SetLogger from "@/components/SetLogger";
+import NotTrainingNote from "@/components/NotTrainingNote";
 import { TEMPLATES, buildTemplate, draftText, draftToExercises, workoutFromDraft, type DraftExercise, type RecentSets } from "@/lib/workoutTemplates";
 import { loadActiveWorkout, saveActiveWorkout, setCounts } from "@/lib/workoutSession";
 import { clearBackup } from "@/lib/workoutSync";
@@ -220,6 +221,7 @@ export default function LogPage() {
           type="date"
           className="input-field mb-4"
           value={date}
+          max={todayISO()}
           onChange={(e) => setDate(e.target.value)}
           disabled={submitting}
         />
@@ -313,6 +315,7 @@ export default function LogPage() {
             {lastSaved.duration_minutes && (
               <p className="mt-2 text-xs text-gray-500">{lastSaved.duration_minutes} min total</p>
             )}
+            <NotTrainingNote key={lastSaved.id} id={lastSaved.id} countsAsTraining={lastSaved.counts_as_training} reason={lastSaved.not_training_reason} />
             <CoachingNote
               feedback={lastSaved.coaching_feedback}
               vsLastTime={lastSaved.vs_last_time}

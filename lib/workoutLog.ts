@@ -43,6 +43,7 @@ export async function buildWorkoutHistoryContext(): Promise<string> {
   const { data } = await supabaseAdmin()
     .from("workouts")
     .select("logged_at, exercises, muscle_groups")
+    .eq("counts_as_training", true)
     .order("logged_at", { ascending: false })
     .limit(10);
 

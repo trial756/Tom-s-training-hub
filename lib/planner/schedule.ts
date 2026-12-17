@@ -229,6 +229,28 @@ export function scheduleWeek(opts: {
   };
 
   /**
+   * A second session also trained that day (a double: a missed session made
+   * up beside the day's own, or a log dated a day late landing on a day that
+   * had its own). Counted only on lifts the day's session didn't use, so two
+   * sessions sharing lifts are never both credited off the same work (Dec
+   * 2026 simulation: Tuesday's legs logged under Wednesday beside Wednesday's
+   * pull were served again on Thursday).
+   */
+  const alsoOn = new Map<string, PlanSession>(); // date -> a second session done that day
+  const alsoDone = (date: string, log: DayLog, taken: PlanSession) => {
+    if (!log.names?.length) return;
+    const used = new Set(
+      taken.kind === "lift" || taken.kind === "lift_and_run" ? taken.exercises.map((e) => exerciseKey(e.name)) : []
+    );
+    const rest = { ...log, names: log.names.filter((n) => !used.has(exerciseKey(n))) };
+    const extra = doneInstead(rest, taken.id);
+    if (extra && liftOverlap(extra, rest) >= 0.5) {
+      consumed.add(extra.id);
+      alsoOn.set(date, extra);
+    }
+  };
+
+  /**
    * A day whose planned session counts as done. Its lifting may still have
    * been another of the week's sessions (Dec 2026 simulation: the push done a
    * day early on the walk day "satisfied" the walk and was served again the
@@ -247,6 +269,7 @@ export function scheduleWeek(opts: {
         assignment.set(date, key.id);
         consumed.add(key.id);
         statuses.set(date, "done");
+        alsoDone(date, log, key);
         return;
       }
     }
@@ -255,10 +278,12 @@ export function scheduleWeek(opts: {
     if (liftInstead && (prior.kind === "active_recovery" || prior.kind === "rest" || prior.kind === "lift")) {
       assignment.set(date, liftInstead.id);
       consumed.add(liftInstead.id);
+      alsoDone(date, log, liftInstead);
     } else {
       assignment.set(date, prior.id);
       consumed.add(prior.id);
       if (liftInstead && prior.kind === "run") consumed.add(liftInstead.id);
+      else alsoDone(date, log, prior);
     }
     statuses.set(date, "done");
   };
@@ -282,6 +307,7 @@ export function scheduleWeek(opts: {
         assignment.set(date, instead.id);
         consumed.add(instead.id);
         statuses.set(date, "done");
+        alsoDone(date, log, instead);
       } else if (prior) {
         plannedHistory.set(date, prior.id);
         statuses.set(date, "off_script");
@@ -315,6 +341,7 @@ export function scheduleWeek(opts: {
       assignment.set(today, instead.id);
       consumed.add(instead.id);
       statuses.set(today, "done");
+      alsoDone(today, todayLog, instead);
     }
   }
 
@@ -354,6 +381,16 @@ export function scheduleWeek(opts: {
       .map(([date]) => date)
   );
   for (const d of opts.before?.hard ?? []) hardDates.add(d);
+  // A day already trained is hard by what was done, not only by what it was
+  // given: a second hard session made up there, or a key run logged on an
+  // easy day (Dec 2026 simulation: a leg day logged beside the day's pull,
+  // then the week's other heavy legs placed the next morning).
+  for (const [date, s] of alsoOn) if (hard(s)) hardDates.add(date);
+  for (const date of weekDates) {
+    if (date > today) continue;
+    const runs = logs[date]?.runs ?? [];
+    if (runs.some((r) => !!r.type && KEY_RUN_TYPES.has(r.type) && (r.type !== "Long" || (r.miles ?? 0) >= 8))) hardDates.add(date);
+  }
   const nextToHard = (date: string) => {
     for (const key of hardDates) if (Math.abs(daysBetweenKeys(key, date)) <= 1) return true;
     return false;

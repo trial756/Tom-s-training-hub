@@ -252,6 +252,7 @@ export default function FuelPage() {
           type="date"
           className="input-field mb-3"
           value={date}
+          max={todayISO()}
           onChange={(e) => setDate(e.target.value)}
           disabled={submitting}
         />

@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     const db = supabaseAdmin();
     const [runsRes, workoutsRes, mealsRes] = await Promise.all([
       db.from("runs").select("logged_at, distance_miles, pace_seconds_per_mile, run_type, calories").gte("logged_at", trendStart.toISOString()),
-      db.from("workouts").select("logged_at, exercises, calories_burned_est").gte("logged_at", trendStart.toISOString()),
+      db.from("workouts").select("logged_at, exercises, calories_burned_est").eq("counts_as_training", true).gte("logged_at", trendStart.toISOString()),
       db.from("meals").select("logged_at, calories, protein_g").gte("logged_at", fuelStart.toISOString()),
     ]);
 

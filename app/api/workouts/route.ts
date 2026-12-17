@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FUTURE_DATE_ERROR, futureDated } from "@/lib/logDate";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseWorkoutEntry } from "@/lib/anthropic";
 import { existingByClientId, isDuplicate, readClientId } from "@/lib/clientId";
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing 'text' field." }, { status: 400 });
     }
 
+    if (futureDated(body.logged_at)) return NextResponse.json({ error: FUTURE_DATE_ERROR }, { status: 422 });
     const loggedAt: string = typeof body.logged_at === "string" ? body.logged_at : new Date().toISOString();
     const [historyContext, planned] = await Promise.all([
       buildWorkoutHistoryContext(),
@@ -81,6 +83,9 @@ export async function POST(req: NextRequest) {
     // the standard lift names) rather than re-read from the text.
     const exact = exactExercises(body.exercises);
     const exercises = exact ?? (parsed.exercises ?? []).map((ex) => ({ name: ex.name, sets: ex.sets }));
+    // Sets ticked in workout mode or the set logger are training whatever the
+    // parser thought of the text; only a free-text entry can be ruled out.
+    const counts = !!exact?.length || parsed.counts_as_training !== false;
     const duration =
       typeof body.duration_minutes === "number" && body.duration_minutes > 0 && body.duration_minutes < 600
         ? Math.round(body.duration_minutes)
@@ -103,6 +108,9 @@ export async function POST(req: NextRequest) {
         calories_burned_est: parsed.calories_burned_est,
         summary: parsed.summary,
         weekly_note: parsed.weekly_note,
+        // Not training ("15 min of couch sitting"): saved, never counted.
+        counts_as_training: counts,
+        not_training_reason: counts ? null : parsed.not_training_reason ?? null,
         logged_at: loggedAt,
       })
       .select()
@@ -113,7 +121,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    await recordExerciseMuscles(parsed);
+    // A non-training entry doesn't teach the muscle lookup "couch sitting".
+    if (counts) await recordExerciseMuscles(parsed);
 
     return NextResponse.json({ workout: data }, { status: 201 });
   } catch (err) {

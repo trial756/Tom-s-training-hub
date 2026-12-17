@@ -36,7 +36,7 @@ export async function loadCalorieDay(day: string): Promise<CalorieDay> {
   const [meals, runs, workouts, weighIns, goalLb, planned, goals] = await Promise.all([
     db.from("meals").select("logged_at, calories").gte("logged_at", from28).lt("logged_at", to),
     db.from("runs").select("logged_at, distance_miles, calories, run_type").gte("logged_at", from28).lt("logged_at", to),
-    db.from("workouts").select("logged_at, calories_burned_est").gte("logged_at", from28).lt("logged_at", to),
+    db.from("workouts").select("logged_at, calories_burned_est").eq("counts_as_training", true).gte("logged_at", from28).lt("logged_at", to),
     db.from("weigh_ins").select("date, weight_lb, note").order("date"),
     loadBodyGoal(),
     plannedFor(day).catch(() => null),

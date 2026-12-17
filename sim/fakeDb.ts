@@ -30,6 +30,9 @@ export class FakeDb {
   }
 }
 
+/** Column defaults, as Postgres fills them in for rows that don't set them. */
+const DEFAULTS: Record<string, Row> = { workouts: { counts_as_training: true } };
+
 class Query implements PromiseLike<{ data: unknown; error: null | { message: string }; count?: number }> {
   private filters: Filter[] = [];
   private orders: { col: string; asc: boolean }[] = [];
@@ -66,12 +69,15 @@ class Query implements PromiseLike<{ data: unknown; error: null | { message: str
     this.mode = "delete";
     return this;
   }
+  private val(r: Row, c: string) {
+    return r[c] !== undefined ? r[c] : DEFAULTS[this.name]?.[c];
+  }
   eq(c: string, v: unknown) {
-    this.filters.push((r) => String(r[c]) === String(v));
+    this.filters.push((r) => String(this.val(r, c)) === String(v));
     return this;
   }
   neq(c: string, v: unknown) {
-    this.filters.push((r) => String(r[c]) !== String(v));
+    this.filters.push((r) => String(this.val(r, c)) !== String(v));
     return this;
   }
   gt(c: string, v: unknown) {
