@@ -186,7 +186,7 @@ export function workoutFromDraft(title: string, date: string, draft: DraftExerci
         target: null,
         note: null,
         cue: cueFor(e.name),
-        restSec: e.timed ? 45 : restFor(repsText, e.name),
+        restSec: e.timed && !/isometric/i.test(e.name) ? 45 : restFor(repsText, e.name),
         timed: e.timed,
         sides: sidesFor(repsText, e.name),
         block: "main" as const,

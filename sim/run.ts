@@ -54,6 +54,8 @@ interface Persona {
   open?: [number, number];
   /** When the day's training is logged (local hour) — default 18 (runs at 7). */
   logHour?: number;
+  /** An Achilles rehab programme (lib/rehab.ts) set from its first day. */
+  rehab?: { startedOn: string; endedOn: string };
   /** Doesn't start the race (race day skipped like any other day). */
   dns?: boolean;
   /** Days the app isn't opened at all; the athlete still trains (an easy 4 mi). */
@@ -167,6 +169,12 @@ const PERSONAS: Persona[] = [
     },
   },
   {
+    name: "rehab",
+    about: "Achilles Phase 1 from Dec 20 to Jan 9 (no running), does what it says, then back to the normal plan.",
+    rehab: { startedOn: "2026-12-20", endedOn: "2027-01-09" },
+    decide: () => ({ kind: "planned" }),
+  },
+  {
     name: "dns",
     about: "Random misses, and doesn't start the Dallas Marathon (race day skipped, nothing logged).",
     dns: true,
@@ -218,6 +226,12 @@ async function main() {
     const pendingLogs: { at: string; date: string; workout?: Record<string, unknown>; run?: Record<string, unknown> }[] = [];
     let missedYesterday = false;
     const junkDays = new Set<string>();
+    if (persona.rehab)
+      db.table("sync_state").push({
+        key: "rehab",
+        value: { active: true, condition: "achilles", phase: 1, cardio: ["bike", "elliptical"], ...persona.rehab },
+      });
+    const inRehab = (d: string) => !!persona.rehab && d >= persona.rehab.startedOn && d <= persona.rehab.endedOn;
     const local = (iso: string) => new Date(iso).toLocaleDateString("en-CA");
     let clientSeq = 0;
 
@@ -323,6 +337,10 @@ async function main() {
       const ids = new Map<string, string>();
       for (const d of upcoming) {
         const s = sOn(d.date);
+        if (inRehab(d.date) && (s?.miles || s?.run?.type)) flag(d.date, "running planned during rehab", s!.title);
+        if (inRehab(d.date) && s && !d.sessionId!.includes("rehab-") && !(d.date === date && d.status === "done"))
+          flag(d.date, "rehab day without its rehab session", s.title);
+        if (persona.rehab && d.date > persona.rehab.endedOn && d.sessionId?.includes("rehab-")) flag(d.date, "rehab session after rehab ended", s?.title ?? "");
         if (!s) flag(d.date, "blank day", "no session");
         if (d.sessionId) {
           if (ids.has(d.sessionId)) flag(d.date, "same session on two days", `${s?.title} also on ${ids.get(d.sessionId)}`);
@@ -488,7 +506,7 @@ async function main() {
 
     // ── Scoring the weeks: what was asked against what was logged ──
     const weeks: Record<string, unknown>[] = [];
-    const plans = db.table("week_plans") as { week_start: string; context?: { marathon?: { weeklyMileage: number; longRunMiles: number; isRaceWeek: boolean } | null; program?: { run: { weeklyMiles: number; longRunMiles: number | null }; label: string } | null; recovery?: { maxWeekMiles: number } | null; strengthDose?: { liftSessions: number } } }[];
+    const plans = db.table("week_plans") as { week_start: string; context?: { marathon?: { weeklyMileage: number; longRunMiles: number; isRaceWeek: boolean } | null; program?: { run: { weeklyMiles: number; longRunMiles: number | null }; label: string } | null; recovery?: { maxWeekMiles: number } | null; rehab?: unknown; strengthDose?: { liftSessions: number } } }[];
     const runs = db.table("runs") as { logged_at: string; distance_miles: number; run_type: string }[];
     const workouts = db.table("workouts") as { logged_at: string; exercises: { name: string }[] }[];
     for (let ws = from; ws <= to; ws = addDays(ws, 7)) {
@@ -499,8 +517,9 @@ async function main() {
       const we = addDays(ws, 6);
       const p = plans.find((x) => x.week_start === ws);
       const block = blockForWeek(DEFAULT_GOALS, ws, ws);
-      const target = p?.context?.marathon?.weeklyMileage ?? p?.context?.program?.run.weeklyMiles ?? p?.context?.recovery?.maxWeekMiles ?? null;
-      const longAsk = p?.context?.marathon?.isRaceWeek ? null : p?.context?.marathon?.longRunMiles ?? p?.context?.program?.run.longRunMiles ?? null;
+      const rehabWeek = !!p?.context?.rehab;
+      const target = rehabWeek ? null : p?.context?.marathon?.weeklyMileage ?? p?.context?.program?.run.weeklyMiles ?? p?.context?.recovery?.maxWeekMiles ?? null;
+      const longAsk = rehabWeek || p?.context?.marathon?.isRaceWeek ? null : p?.context?.marathon?.longRunMiles ?? p?.context?.program?.run.longRunMiles ?? null;
       const wRuns = runs.filter((x) => local(x.logged_at) >= ws && local(x.logged_at) <= we && x.run_type !== "Race");
       const miles = Math.round(wRuns.reduce((a, x) => a + Number(x.distance_miles), 0) * 10) / 10;
       const longest = Math.max(0, ...wRuns.map((x) => Number(x.distance_miles)));

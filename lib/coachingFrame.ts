@@ -1,5 +1,6 @@
 import { localDateKey, startOfWeekSunday } from "@/lib/format";
 import { blockForWeek, goalPaceSeconds, nextRace, type Goal } from "@/lib/goals";
+import { rehabCoachingNote, type RehabState } from "@/lib/rehab";
 
 // ── What the coaching is for, from the goals ─────────────────────────
 //
@@ -24,7 +25,16 @@ export interface CoachingFrame {
   goalPace: number | null;
 }
 
-export function coachingFrameFor(goals: Goal[], today: Date = new Date()): CoachingFrame {
+export function coachingFrameFor(goals: Goal[], today: Date = new Date(), rehab?: RehabState | null): CoachingFrame {
+  const frame = goalFrame(goals, today);
+  // Rehab outranks the goal: no running, whatever the goal says.
+  const note = rehabCoachingNote(rehab, localDateKey(today));
+  return note
+    ? { intro: `${frame.intro} ${note}`, pace: "There is no pace target during rehab; running isn't part of it.", goalPace: null }
+    : frame;
+}
+
+function goalFrame(goals: Goal[], today: Date): CoachingFrame {
   const todayKey = localDateKey(today);
   const block = blockForWeek(goals, localDateKey(startOfWeekSunday(today)), todayKey);
   const g = block.goal;
