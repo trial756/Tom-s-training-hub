@@ -11,6 +11,7 @@ import type { WeekPlan } from "@/lib/planner/types";
 import { useRefreshOn } from "@/lib/refresh";
 import ReadinessCard from "@/components/ReadinessCard";
 import WaterCard from "@/components/WaterCard";
+import RehabCard from "@/components/RehabCard";
 import { plannedRunFor } from "@/lib/planner/runPlan";
 
 const KEY_RUNS = new Set(["Long", "Tempo", "Marathon Pace", "Interval", "Race"]);
@@ -52,7 +53,7 @@ export default function TodayPage() {
   }, [bodyWindow]);
 
   // What each section reloads on.
-  useRefreshOn(() => loadPlan(false, true), { kinds: ["workout", "run"] });
+  useRefreshOn(() => loadPlan(false, true), { kinds: ["workout", "run", "rehab"] });
   useRefreshOn(() => loadBody(bodyWindow), { kinds: ["workout", "run"] });
 
   function loadBody(win: "7d" | "all") {
@@ -160,6 +161,7 @@ export default function TodayPage() {
       <PageHeader title="Today" subtitle="Your plan for the week." />
 
       <div className="mb-4 space-y-4 px-4">
+        <RehabCard />
         <ReadinessCard hardToday={hardToday} />
         <WaterCard />
       </div>

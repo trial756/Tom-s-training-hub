@@ -1,8 +1,12 @@
 import { coachingFrameFor } from "@/lib/coachingFrame";
 import { EXERCISE_ALIASES, canonicalExerciseName } from "@/lib/exerciseNames";
 import { loadGoals } from "@/lib/goalsStore";
+import { loadRehab } from "@/lib/rehabStore";
+import { rehabCoachingNote } from "@/lib/rehab";
 import Anthropic from "@anthropic-ai/sdk";
-import { APP_TIMEZONE, formatDuration, formatPace } from "@/lib/format";
+import { APP_TIMEZONE, formatDuration, formatPace, localDateKey } from "@/lib/format";
+
+const localDateKeyNow = () => localDateKey(new Date());
 import { describeIntervals } from "@/lib/intervals";
 import { MUSCLE_REGIONS } from "@/lib/muscles";
 import { STRENGTH_PRINCIPLES } from "@/lib/planner/strength";
@@ -278,9 +282,11 @@ const workoutSchema = {
 };
 
 export async function parseWorkoutEntry(text: string, historyContext: string, planContext = ""): Promise<ParsedWorkout> {
+  const rehab = rehabCoachingNote(await loadRehab().catch(() => null), localDateKeyNow());
   const parsed = await parseWithTool<ParsedWorkout>({
     system:
       "You are a strength-training coach parsing a natural-language workout log into structured data. " +
+      (rehab ? `${rehab}\n\n` : "") +
       "Extract every exercise, set, rep count, and weight mentioned. If units are ambiguous, assume lb. " +
       "If a value isn't mentioned, use null rather than guessing. Classify the workout's type, the muscle groups " +
       "it hits, its overall intensity, and estimate calories burned. Then give brief, specific coaching feedback.\n\n" +
@@ -420,7 +426,7 @@ export async function generateRunCoaching(
   historyContext: string,
   planNote?: string | null
 ): Promise<RunCoachingResult> {
-  const frame = coachingFrameFor(await loadGoals());
+  const frame = coachingFrameFor(await loadGoals(), new Date(), await loadRehab().catch(() => null));
   const result = await parseWithTool<{
     coaching_feedback: string;
     estimated_calories: number | null;
@@ -629,7 +635,7 @@ export async function summarizeTraining(input: {
       : `Meal logging coverage this period is good (${input.daysWithMealsLogged}/${input.totalDaysInRange} days, ` +
         `${coveragePct}%) — no need to comment on logging consistency.`;
 
-  const frame = coachingFrameFor(await loadGoals());
+  const frame = coachingFrameFor(await loadGoals(), new Date(), await loadRehab().catch(() => null));
   return parseWithTool<TrainingSummary>({
     system:
       `${frame.intro} ${frame.pace}\n\n` +

@@ -17,6 +17,8 @@ export interface PlanExercise {
   regions: MuscleRegion[];
   /** Why this load or slot — set by the strength rules ("hit 140x6 — add 5 lb"). */
   note?: string | null;
+  /** Part of a rehab programme (lib/rehab.ts): what a bad morning cuts back. */
+  rehab?: boolean;
 }
 
 /**

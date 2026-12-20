@@ -85,6 +85,8 @@ export function firstNumber(text: string | null | undefined): string {
  * and mobility barely need any.
  */
 export function restFor(reps: string, name = ""): number {
+  // Achilles isometrics: 2 min between holds (lib/rehab.ts).
+  if (/isometric/i.test(name)) return 120;
   if (/plank|dead ?bug|pallof|bird ?dog|stretch|mobility|yoga|hold|carry|hollow/i.test(name)) return 45;
   const low = Number(firstNumber(reps));
   if (!low) return 90;
@@ -130,7 +132,7 @@ function fromPlanExercise(e: PlanExercise, runDay: boolean): ActiveExercise {
     note: e.note ?? null,
     cue: e.cue ?? null,
     isNew: !!e.isNew,
-    restSec: timed ? 45 : restFor(e.reps, e.name),
+    restSec: timed && !/isometric/i.test(e.name) ? 45 : restFor(e.reps, e.name),
     timed,
     sides: sidesFor(e.reps, e.name),
     block,

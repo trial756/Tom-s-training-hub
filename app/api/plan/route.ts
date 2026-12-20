@@ -20,6 +20,8 @@ import { loadPaceZones } from "@/lib/paceZonesStore";
 import { blockForWeek } from "@/lib/goals";
 import { patternOf } from "@/lib/planner/patterns";
 import { RUN_TYPES, type RunType } from "@/lib/types";
+import { cutVolume, rehabBaseline, rehabDays, rehabForWeek, rehabSessions, volumeCut, type RehabState } from "@/lib/rehab";
+import { loadRehab, loadRehabCheckins } from "@/lib/rehabStore";
 
 
 export const runtime = "nodejs";
@@ -78,9 +80,23 @@ async function loggedExerciseNames(): Promise<Set<string>> {
   return names;
 }
 
-/** The week's mileage target: the race block's, else the focus programme's. */
-const weeklyTargetOf = (c: { marathon: { weeklyMileage: number } | null; program?: { run: { weeklyMiles: number } } }) =>
-  c.marathon?.weeklyMileage ?? c.program?.run.weeklyMiles ?? null;
+/** The week's mileage target: the race block's, else the focus programme's; none during rehab. */
+const weeklyTargetOf = (c: { marathon: { weeklyMileage: number } | null; program?: { run: { weeklyMiles: number } }; rehab?: unknown }) =>
+  c.rehab ? null : c.marathon?.weeklyMileage ?? c.program?.run.weeklyMiles ?? null;
+
+/** The rehab programme behind a week, as the plan's context carries it. */
+const rehabContext = (state: RehabState | null, week: string) => {
+  const r = rehabForWeek(state, week);
+  return r && state
+    ? {
+        condition: state.condition,
+        phase: state.phase,
+        week: r.week,
+        startedOn: state.startedOn,
+        note: "Achilles rehab, Phase 1: no running. Daily isometrics, ankle/knee/hip strength Mon/Wed/Fri, easy bike or elliptical + balance + seated upper body Tue/Thu/Sat, rest or an easy walk Sunday.",
+      }
+    : null;
+};
 
 /** Days either side of today in the strip — 11 days with today in the middle. */
 const STRIP_RADIUS = 5;
@@ -135,7 +151,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
 
     const historyStart = shiftDays(today, -HISTORY_DAYS);
 
-    const [workoutsRes, runsRes, lookupRes, storedRes, goals] = await Promise.all([
+    const [workoutsRes, runsRes, lookupRes, storedRes, goals, rehab] = await Promise.all([
       db
         .from("workouts")
         .select("logged_at, exercises, muscle_groups, summary")
@@ -150,9 +166,11 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       db.from("exercise_muscles").select("key, primary_muscles, secondary_muscles"),
       db.from("week_plans").select("week_start, sessions, assignments, headline").in("week_start", stripWeeks),
       loadGoals(),
+      loadRehab(),
     ]);
     // Started now, awaited when the plan is assembled.
     const zonesPromise = loadPaceZones(goals);
+    const checkinsPromise = rehab ? loadRehabCheckins(rehab.startedOn) : Promise.resolve([]);
 
     const err = workoutsRes.error || runsRes.error || lookupRes.error || storedRes.error;
     if (err) return NextResponse.json({ error: err.message }, { status: 500 });
@@ -174,8 +192,8 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       ((storedRes.data ?? []) as StoredWeek[]).map((row) => [row.week_start, { ...row, sessions: uniqueSessions(row.sessions) }])
     );
 
-    const contextFor = (week: string, plannedBeforeWeek?: Parameters<typeof buildPlannerContext>[0]["plannedBeforeWeek"]) =>
-      buildPlannerContext({
+    const contextFor = (week: string, plannedBeforeWeek?: Parameters<typeof buildPlannerContext>[0]["plannedBeforeWeek"]) => {
+      const base = buildPlannerContext({
         workouts,
         goals,
         runs,
@@ -184,17 +202,29 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
         weekOf: week === weekStart ? undefined : keyToDate(week),
         plannedBeforeWeek,
       });
+      const r = rehabContext(rehab, week);
+      return r ? { ...base, rehab: r } : base;
+    };
+    type Ctx = ReturnType<typeof contextFor>;
+
+    // A stored week out of step with the rehab programme (it started, or it
+    // ended, after the week was planned) is planned again from the first day
+    // still ahead.
+    const tomorrowKey = localDateKey(shiftDays(today, 1));
+    const rehabMismatch = (week: string, row: StoredWeek | undefined) => {
+      if (!row) return false;
+      const from = week === weekStart ? tomorrowKey : week;
+      const want = rehabDays(rehab, weekDatesFrom(week), from).length > 0;
+      const has = row.sessions.some((s) => s.id.startsWith("rehab-") && (s.fixedDate ?? "") >= from);
+      return want !== has;
+    };
 
     /**
      * Regenerates a week. Days before `context.planFrom` (the past, and today
      * once anything is logged on it) keep the sessions they had, pinned in
      * place; only the days still ahead are replanned.
      */
-    async function generate(
-      week: string,
-      context: ReturnType<typeof buildPlannerContext>,
-      previous?: StoredWeek
-    ): Promise<StoredWeek> {
+    async function generate(week: string, context: Ctx, previous?: StoredWeek): Promise<StoredWeek> {
       const keptAssignments: Record<string, string> = {};
       const kept: PlanSession[] = [];
       for (const s of previous?.sessions ?? []) {
@@ -205,6 +235,37 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
         }
       }
       if (context.daysRemaining === 0 && previous) return previous;
+
+      // Rehab: the programme is fixed, so the days it covers are built in
+      // code (lib/rehab.ts) — no AI call, no running, nothing to fit.
+      const rehabDates = rehabDays(rehab, weekDatesFrom(week), context.planFrom);
+      if (rehab && rehabDates.length) {
+        const sessions = [
+          ...kept,
+          ...rehabSessions(rehab, rehabDates, { trends: liftTrends(workouts, today), knownNames: await loggedExerciseNames() }),
+        ];
+        for (const s of sessions) if (s.fixedDate) keptAssignments[s.id] = s.fixedDate;
+        const r = rehabForWeek(rehab, week);
+        const headline = `Achilles rehab · Phase ${rehab.phase}, week ${r?.week ?? 1} — no running`;
+        const { error: upsertError } = await db.from("week_plans").upsert(
+          {
+            week_start: week,
+            plan_week: null,
+            phase: null,
+            headline,
+            sessions,
+            assignments: keptAssignments,
+            context,
+            generated_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "week_start" }
+        );
+        if (upsertError) throw new Error(upsertError.message);
+        const stored = { week_start: week, sessions, assignments: keptAssignments, headline };
+        storedByWeek.set(week, stored);
+        return stored;
+      }
 
       // Race day and the days around it are made in code and pinned to their
       // dates (lib/planner/raceDays.ts); the model plans the days left over.
@@ -341,7 +402,8 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
     // ── Current week: stored, or generated once, then placed ────────────
     const context = contextFor(weekStart);
     let current = storedByWeek.get(weekStart);
-    if (!current || !isPlanned(current) || regenerateWeek === weekStart) current = await generate(weekStart, context, current);
+    if (!current || !isPlanned(current) || rehabMismatch(weekStart, current) || regenerateWeek === weekStart)
+      current = await generate(weekStart, context, current);
 
     // The day before the week: a hard session or a 16+ mile long run there
     // shapes the Sunday (from the logs; for next week, from the plan too).
@@ -445,11 +507,14 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
     for (const week of stripWeeks) {
       const dates = weekDatesFrom(week);
       const block = blockForWeek(goals, week, todayKey);
+      const rehabWeek = rehabForWeek(rehab, week);
       const baseMeta = {
         weekStart: week,
         weekEnd: dates[6],
         planWeek: block.race?.planWeek ?? null,
-        phase: block.race?.phase ?? (block.kind === "race" ? null : block.summary),
+        phase: rehabWeek
+          ? `Achilles rehab · Phase ${rehab!.phase}, week ${rehabWeek.week}`
+          : block.race?.phase ?? (block.kind === "race" ? null : block.summary),
         weeklyMileage: block.race?.weeklyMileage ?? null,
       };
 
@@ -463,7 +528,7 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       }
 
       let stored = storedByWeek.get(week);
-      if (week > weekStart && !isPlanned(stored)) stored = undefined;
+      if (week > weekStart && (!isPlanned(stored) || rehabMismatch(week, stored))) stored = undefined;
 
       if (week < weekStart) {
         // The past is read-only: show what was planned and what got logged.
@@ -504,7 +569,8 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
         });
       const futureContext = contextFor(week, stillPlanned);
 
-      if (!stored && ensureWeek !== week && regenerateWeek !== week) {
+      // A rehab week costs no AI call, so it's built inline.
+      if (!stored && ensureWeek !== week && regenerateWeek !== week && !rehabDays(rehab, dates, week).length) {
         // Not generated inline — one AI call per request. The client sees
         // `pending` and asks for this week on its own.
         results.push({
@@ -587,7 +653,9 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       weekStart,
       weekEnd,
       planWeek: context.marathon?.planWeek ?? null,
-      phase: context.marathon?.phase ?? context.block.summary,
+      phase: rehabForWeek(rehab, weekStart)
+        ? results.find((r) => r.meta.weekStart === weekStart)?.meta.phase ?? null
+        : context.marathon?.phase ?? context.block.summary,
       headline: current.headline ?? "",
       sessions: results.flatMap((r) => r.sessions.map((s) => ({ ...s, id: prefixed(r.meta.weekStart, s.id)! }))),
       days: results
@@ -598,6 +666,17 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
       zones: await zonesPromise,
       generatedAt: new Date().toISOString(),
     };
+
+    // A rough morning cuts today's rehab volume by a third. Applied as the
+    // plan is served, never stored: it follows today's check-in, and changes
+    // with it.
+    const checkins = await checkinsPromise;
+    const cut = volumeCut(checkins.find((c) => c.day === todayKey), rehabBaseline(checkins));
+    const todayDay = plan.days.find((d) => d.date === todayKey);
+    if (cut && todayDay?.sessionId && todayDay.status !== "done" && todayDay.sessionId.includes("rehab-")) {
+      plan.sessions = plan.sessions.map((s) => (s.id === todayDay.sessionId ? cutVolume(s) : s));
+      todayDay.adjustNote = [todayDay.adjustNote, cut].filter(Boolean).join(" ");
+    }
 
     return NextResponse.json({ plan, context, mileage: { gap: reconciled.gap, added: reconciled.added, residual: reconciled.residual, note: reconciled.note } });
   } catch (err) {
