@@ -9,6 +9,7 @@ import {
   rehabForWeek,
   rehabSessions,
   volumeCut,
+  workFlag,
   type RehabCheckin,
   type RehabState,
 } from "@/lib/rehab";
@@ -146,6 +147,22 @@ test("a sports physio: when it's getting worse, or hasn't settled by week 3–4"
   assert.equal(physioFlag(STATE, base, "2026-12-26", phase2Criteria(STATE, base, "2026-12-26")), null);
   const stuck = [...base, day("2027-01-17", { stiffness: 3 })];
   assert.match(physioFlag(STATE, stuck, "2027-01-17", phase2Criteria(STATE, stuck, "2027-01-17"))!, /hasn't settled/);
+});
+
+test("heel pain after a shift at 4+ twice running says change footwear and work setup, not the rehab", () => {
+  const base = [day("2026-12-20", { stiffness: 3 }), day("2026-12-21", { stiffness: 3 }), day("2026-12-22", { stiffness: 3 })];
+  // One bad shift isn't a pattern; a day off in between doesn't break it.
+  assert.equal(workFlag([...base, day("2026-12-22", { stiffness: 3, shift_pain: 5 })], "2026-12-22"), null);
+  const twice = [...base.slice(0, 2), day("2026-12-22", { stiffness: 3, shift_pain: 5 }), day("2026-12-24", { shift_pain: 4 })];
+  assert.match(workFlag(twice, "2026-12-24")!, /footwear and work setup before touching the rehab/);
+  // A better shift since clears it; so do ratings more than 10 days old.
+  assert.equal(workFlag([...twice, day("2026-12-25", { shift_pain: 2 })], "2026-12-25"), null);
+  assert.equal(workFlag(twice, "2027-01-05"), null);
+  // It never touches the rehab: no volume cut and no physio flag from shift pain alone.
+  const today = day("2026-12-24", { stiffness: 3, shift_pain: 8 });
+  assert.equal(volumeCut(today, rehabBaseline(base)), null);
+  const all = [...base, today];
+  assert.equal(physioFlag(STATE, all, "2026-12-24", phase2Criteria(STATE, all, "2026-12-24")), null);
 });
 
 test("coaching knows: no running and no pace target during rehab", () => {

@@ -25,5 +25,6 @@ export async function loadRehabCheckins(since: string): Promise<RehabCheckin[]> 
     next_morning_pain: c.next_morning_pain ?? null,
     walking_pain_free: c.walking_pain_free ?? null,
     calf_raise_test: c.calf_raise_test ?? null,
+    shift_pain: c.shift_pain ?? null,
   }));
 }
