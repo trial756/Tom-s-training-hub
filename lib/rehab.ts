@@ -17,7 +17,9 @@ import type { PlanExercise, PlanSession } from "@/lib/planner/types";
 // Daily 0–10 ratings drive it: a morning 2+ points worse than baseline cuts
 // that day's rehab volume by a third, Phase 2 is flagged when its criteria
 // are met, and a heel that hasn't settled by week 3–4 (or is getting worse)
-// is flagged for a sports physio.
+// is flagged for a sports physio. Heel pain at the end of a work shift is
+// tracked too: when it keeps coming in at 4+ the workday is the problem, so
+// the card says to change footwear and work setup — the rehab stays as is.
 
 export type RehabCardio = "bike" | "elliptical" | "pool";
 
@@ -44,6 +46,8 @@ export interface RehabCheckin {
   walking_pain_free: boolean | null;
   /** Pain doing 10 single-leg calf raises on flat ground (0–10), when tested. */
   calf_raise_test: number | null;
+  /** Heel pain at the end of a work shift (0–10); blank on days off. */
+  shift_pain?: number | null;
 }
 
 export const REHAB_KEY = "rehab";
@@ -410,6 +414,29 @@ export function physioFlag(state: RehabState, checkins: RehabCheckin[], today: s
     }
   }
   return null;
+}
+
+/** End-of-shift heel pain at this or above counts as the workday overloading the tendon. */
+export const SHIFT_PAIN_LIMIT = 4;
+
+/**
+ * The workday is too much for the tendon: the last two end-of-shift ratings
+ * (within 10 days) both at 4/10 or higher. The fix is footwear and work
+ * setup, not the rehab — so this never cuts volume or flags the physio.
+ */
+export function workFlag(checkins: RehabCheckin[], today: string): string | null {
+  const shifts = checkins
+    .filter((c) => c.shift_pain != null && c.day <= today && daysBetweenKeys(c.day, today) < 10)
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .slice(-2)
+    .map((c) => c.shift_pain!);
+  if (shifts.length < 2 || shifts.some((v) => v < SHIFT_PAIN_LIMIT)) return null;
+  return (
+    `Heel pain at the end of your shift keeps coming in at ${SHIFT_PAIN_LIMIT}+/10 (${shifts.join(", ")}). ` +
+    "The workday is too much for the tendon right now — change your footwear and work setup before touching the rehab: " +
+    "cushioned shoes with the heel lift and a soft heel back, an anti-fatigue mat where you stand, and sit or shift " +
+    "weight off that leg when you can. The rehab stays as it is."
+  );
 }
 
 function slope(points: [number, number][]): number {

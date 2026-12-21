@@ -18,6 +18,7 @@ interface RehabResponse {
   criteria: Phase2Criterion[];
   ready: boolean;
   physio: string | null;
+  work: string | null;
   isometric: string;
   avoid: string[];
   heelLift: string;
@@ -28,7 +29,8 @@ type RatingKey =
   | "stiffness"
   | "iso_pain"
   | "next_morning_pain"
-  | "calf_raise_test";
+  | "calf_raise_test"
+  | "shift_pain";
 
 /**
  * Achilles rehab (lib/rehab.ts): the day's 0–10 ratings — each tap saves —
@@ -42,6 +44,7 @@ export default function RehabCard() {
   const [showRules, setShowRules] = useState(false);
   const [showTest, setShowTest] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editShift, setEditShift] = useState(false);
 
   const load = useCallback(() => {
     fetch("/api/rehab", { cache: "no-store" })
@@ -141,6 +144,11 @@ export default function RehabCard() {
           {data.physio}
         </p>
       )}
+      {data.work && (
+        <p className="mt-3 rounded-lg bg-fuel/10 p-2 text-sm text-fuel">
+          {data.work}
+        </p>
+      )}
       {data.cut && (
         <p className="mt-3 rounded-lg bg-fuel/10 p-2 text-sm text-fuel">
           {data.cut}
@@ -235,6 +243,41 @@ export default function RehabCard() {
         </div>
       )}
 
+      {/* Asked later in the day, so it sits outside the morning ratings that fold. */}
+      {c?.shift_pain != null && !editShift ? (
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <p
+            className={`text-sm ${c.shift_pain >= 4 ? "text-fuel" : "text-muted"}`}
+          >
+            Heel after your shift: {c.shift_pain}/10
+          </p>
+          <button
+            type="button"
+            onClick={() => setEditShift(true)}
+            className="min-h-[44px] shrink-0 px-2 text-sm font-semibold text-accent"
+          >
+            Edit
+          </button>
+        </div>
+      ) : (
+        <>
+          {rating(
+            "shift_pain",
+            "Heel pain at the end of your shift",
+            "0–10, skip on days off",
+          )}
+          {editShift && (
+            <button
+              type="button"
+              onClick={() => setEditShift(false)}
+              className="mt-2 min-h-[44px] text-sm font-semibold text-accent"
+            >
+              Done
+            </button>
+          )}
+        </>
+      )}
+
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
 
       {stiffDays.length > 0 && (
@@ -305,6 +348,11 @@ export default function RehabCard() {
             rehab volume by about a third (3 sets → 2, 45 s holds → 30); the
             plan does it for you.
           </p>
+          <p className="mt-2">
+            Heel pain at the end of your shift at 4/10 or more, twice running,
+            means the workday is too much for the tendon: change footwear and
+            work setup first, not the rehab.
+          </p>
         </div>
       )}
     </div>
@@ -318,4 +366,5 @@ const emptyCheckin = (day: string): RehabCheckin => ({
   next_morning_pain: null,
   walking_pain_free: null,
   calf_raise_test: null,
+  shift_pain: null,
 });

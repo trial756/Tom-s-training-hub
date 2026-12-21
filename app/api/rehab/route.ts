@@ -11,6 +11,7 @@ import {
   rehabOn,
   rehabWeekOf,
   volumeCut,
+  workFlag,
   type RehabCheckin,
 } from "@/lib/rehab";
 import { loadRehab, loadRehabCheckins, saveRehab } from "@/lib/rehabStore";
@@ -53,6 +54,7 @@ export async function GET() {
     criteria,
     ready: criteria.every((c) => c.met),
     physio: physioFlag(state, checkins, today, criteria),
+    work: workFlag(checkins, today),
     isometric: `${iso.sets} × ${iso.reps} — ${iso.name.toLowerCase()}`,
     avoid: PHASE1_AVOID,
     heelLift: HEEL_LIFT_NOTE,
@@ -73,7 +75,7 @@ export async function POST(req: NextRequest) {
   if (day > today) return NextResponse.json({ error: "That date is in the future." }, { status: 422 });
 
   const update: Partial<RehabCheckin> & { day: string; updated_at: string } = { day, updated_at: new Date().toISOString() };
-  for (const k of ["stiffness", "iso_pain", "next_morning_pain", "calf_raise_test"] as const) {
+  for (const k of ["stiffness", "iso_pain", "next_morning_pain", "calf_raise_test", "shift_pain"] as const) {
     if (body && k in body) {
       if (body[k] === null) update[k] = null;
       else {
