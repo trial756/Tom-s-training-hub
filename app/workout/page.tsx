@@ -22,6 +22,7 @@ import {
   workoutText,
   type ActiveSet,
   type ActiveWorkout,
+  stopTimers,
 } from "@/lib/workoutSession";
 import { backupWorkout, clearBackup, fetchBackup, pickWorkout, unmarkFinished } from "@/lib/workoutSync";
 import { blockLabel } from "@/lib/planner/blocks";
@@ -62,6 +63,8 @@ export default function WorkoutPage() {
   const audio = useRef<AudioContext | null>(null);
   // The workout just discarded, kept only for Undo. While it's set nothing is saved or backed up.
   const discarded = useRef<ActiveWorkout | null>(null);
+  // Set once Finish has logged the workout: nothing may save or back it up after that.
+  const finished = useRef(false);
   // When the server last had a copy, and the change it had (updatedAt).
   const [backedUpAt, setBackedUpAt] = useState<number | null>(null);
   const backedVersion = useRef<number>(0);
@@ -99,7 +102,7 @@ export default function WorkoutPage() {
   latest.current = w;
   const backup = useCallback(async (keepalive = false) => {
     const cur = latest.current;
-    if (discarded.current || !cur || !cur.exercises.length || (cur.updatedAt ?? 0) <= backedVersion.current) return;
+    if (discarded.current || finished.current || !cur || !cur.exercises.length || (cur.updatedAt ?? 0) <= backedVersion.current) return;
     const at = await backupWorkout(cur, { keepalive });
     if (at) {
       backedVersion.current = cur.updatedAt ?? at;
@@ -124,7 +127,7 @@ export default function WorkoutPage() {
   const update = useCallback((fn: (w: ActiveWorkout) => ActiveWorkout) => {
     setW((cur) => {
       // A discarded workout's timers mustn't write it back to the phone.
-      if (!cur || discarded.current) return cur;
+      if (!cur || discarded.current || finished.current) return cur;
       const next = { ...fn(cur), updatedAt: Date.now() };
       saveActiveWorkout(next, { keepTime: true });
       latest.current = next;
@@ -368,15 +371,24 @@ export default function WorkoutPage() {
       setError("Tick at least one set or stretch first.");
       return;
     }
+    // Finish stops the rest countdown and any hold straight away, before the save.
+    const stopped = stopTimers(w);
+    if (stopped !== w) {
+      const next = { ...stopped, updatedAt: Date.now() };
+      saveActiveWorkout(next, { keepTime: true });
+      latest.current = next;
+      setW(next);
+    }
     setSaving(true);
     setError(null);
     try {
       const result = await postOrQueue<{ workout: Logged }>(
         "/api/workouts",
-        { text: workoutText(w, notes), exercises, duration_minutes: elapsedMinutes(w), logged_at: loggedAtFor(w.date) },
+        { text: workoutText(stopped, notes), exercises, duration_minutes: elapsedMinutes(stopped), logged_at: loggedAtFor(stopped.date) },
         { kind: "workout", label: `Workout · ${w.title}` }
       );
       if (!result.queued && !result.ok) throw new Error(result.error);
+      finished.current = true;
       saveActiveWorkout(null);
       void clearBackup(w.startedAt);
       if (result.queued) {
