@@ -268,6 +268,16 @@ export function pauseWorkout(w: ActiveWorkout, now = Date.now()): ActiveWorkout 
   return { ...w, pausedAt: now, restEndsAt: null, restTotal: null, hold: null };
 }
 
+/**
+ * Finish: the rest countdown and any hold stop at once (Tom, Dec 2026: the
+ * rest kept counting after Finish, buzzed mid-save, and its tick wrote the
+ * finished workout back to the phone).
+ */
+export function stopTimers(w: ActiveWorkout): ActiveWorkout {
+  if (!w.restEndsAt && !w.hold && w.restTotal == null) return w;
+  return { ...w, restEndsAt: null, restTotal: null, hold: null };
+}
+
 export function resumeWorkout(w: ActiveWorkout, now = Date.now()): ActiveWorkout {
   if (!w.pausedAt) return w;
   return { ...w, pausedAt: null, pausedMs: (w.pausedMs ?? 0) + (now - w.pausedAt) };

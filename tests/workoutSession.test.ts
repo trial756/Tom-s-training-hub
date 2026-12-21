@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { completedExercises, elapsedMinutes, emptyWorkout, firstNumber, pauseWorkout, restFor, resumeWorkout, workoutFromSession, workoutText } from "../lib/workoutSession";
+import { completedExercises, elapsedMinutes, emptyWorkout, firstNumber, pauseWorkout, restFor, resumeWorkout, stopTimers, workoutFromSession, workoutText } from "../lib/workoutSession";
 import type { PlanSession } from "../lib/planner/types";
 import { liftTitleFor } from "../lib/planner/runPlan";
 
@@ -118,4 +118,16 @@ test("every planned exercise brings its how-to into workout mode", () => {
   assert.equal(w.exercises[0].cue, "Kneel, press the bar up and away.");
   assert.equal(w.exercises[0].isNew, true);
   assert.equal(w.exercises[1].cue, "Shoulder blades back.");
+});
+
+// Tom, Dec 2026: Finish has to stop the countdown.
+test("finish stops the rest countdown and any hold", () => {
+  const t0 = 1_000_000;
+  const w = { ...emptyWorkout("2026-12-21"), startedAt: t0, restEndsAt: t0 + 90_000, restTotal: 90, hold: { exId: "a", set: 0, side: 1, sides: 1, seconds: 30, endsAt: t0 + 30_000, switchUntil: null } };
+  const s = stopTimers(w);
+  assert.equal(s.restEndsAt, null);
+  assert.equal(s.restTotal, null);
+  assert.equal(s.hold, null);
+  const idle = emptyWorkout("2026-12-21");
+  assert.equal(stopTimers(idle), idle, "nothing running, nothing changes");
 });
