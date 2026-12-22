@@ -371,14 +371,14 @@ export default function GoalsPage() {
       <PageHeader title="Goals" subtitle="What your training is for. The weekly plan follows these." />
       <div className="space-y-6 px-4">
         <div className="card">
-          <p className="text-xs uppercase tracking-wide text-gray-400">This week</p>
+          <p className="eyebrow">This week</p>
           <p className="text-base font-semibold text-ink">{data.block.summary}</p>
         </div>
 
         {error && <p className="text-sm text-danger">{error}</p>}
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Races</h2>
+          <h2 className="section-title">Races</h2>
           {races.length === 0 && editing !== "new" && <p className="text-sm text-muted">No races ahead.</p>}
           {races.map(card)}
           {editing === "new" && draft?.kind === "race" ? (
@@ -391,7 +391,7 @@ export default function GoalsPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Focus</h2>
+          <h2 className="section-title">Focus</h2>
           <p className="text-xs text-muted">What training is about between races. The latest one that has started applies.</p>
           {focuses.map(card)}
           {editing === "new" && draft?.kind === "focus" ? (
@@ -404,13 +404,13 @@ export default function GoalsPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Running zones</h2>
+          <h2 className="section-title">Running zones</h2>
           {data.zones && <PaceZonesCard zones={data.zones} />}
         </section>
 
         {past.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Past</h2>
+            <h2 className="section-title">Past</h2>
             {past.map(card)}
           </section>
         )}

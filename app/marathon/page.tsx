@@ -187,7 +187,7 @@ export default function MarathonPage() {
 
       {active && (
         <div className="mt-4 px-4">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">This Week</h2>
+          <h2 className="section-title mb-2">This Week</h2>
           <div className="card border-accent/40">
             <div className="flex items-center justify-between">
               <span className={`pill ${PHASE_COLORS[active.phase]}`}>{active.phase}</span>
@@ -257,7 +257,7 @@ export default function MarathonPage() {
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Pace Targets</h2>
+        <h2 className="section-title mb-2">Pace Targets</h2>
         <div className="overflow-hidden rounded-2xl border border-base-700">
           <table className="w-full text-left text-xs">
             <thead className="bg-base-800 text-gray-500">
@@ -281,7 +281,7 @@ export default function MarathonPage() {
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Shoe Mileage</h2>
+        <h2 className="section-title mb-2">Shoe Mileage</h2>
         {loadingRuns ? (
           <Spinner />
         ) : shoeMileage.length === 0 ? (
@@ -309,7 +309,7 @@ export default function MarathonPage() {
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">27-Week Training Plan</h2>
+        <h2 className="section-title mb-2">27-Week Training Plan</h2>
         <div className="space-y-2">
           {phases.map((p) => (
             <div key={p.phase} className="card">
@@ -340,7 +340,7 @@ export default function MarathonPage() {
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Race Day Game Plan</h2>
+        <h2 className="section-title mb-2">Race Day Game Plan</h2>
         <div className="overflow-hidden rounded-2xl border border-base-700">
           <table className="w-full text-left text-xs">
             <tbody>
@@ -359,7 +359,7 @@ export default function MarathonPage() {
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Race Fueling Strategy</h2>
+        <h2 className="section-title mb-2">Race Fueling Strategy</h2>
         <div className="overflow-hidden rounded-2xl border border-base-700">
           <table className="w-full text-left text-xs">
             <tbody>

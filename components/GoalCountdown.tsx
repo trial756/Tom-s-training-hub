@@ -30,10 +30,10 @@ export default function GoalCountdown() {
   const fun = state.nextRace?.priority === "C" ? state.nextRace : null;
   const race = fun ? null : state.nextRace;
   return (
-    <Link href="/goals" className="card flex items-center justify-between gap-3 bg-gradient-to-r from-accent/20 to-transparent">
+    <Link href="/goals" className="card-hero flex items-center justify-between gap-3 !p-4">
       <div className="min-w-0">
-        <p className="text-xs uppercase tracking-wide text-gray-400">{race ? race.title : "Current goal"}</p>
-        <p className="text-lg font-bold text-white">
+        <p className="eyebrow">{race ? race.title : "Current goal"}</p>
+        <p className="display mt-1 text-2xl text-white">
           {race ? `${Math.max(0, daysBetweenKeys(today, race.date))} days to go` : state.block.summary}
         </p>
         {fun && (

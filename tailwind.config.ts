@@ -27,8 +27,12 @@ const config: Config = {
         danger: "#ff5277",
         run: "#2ec4b6",
         fuel: "#ffb703",
+        // Complements to the green, each with one job (Dec 2026 redesign):
+        recover: "#a78bfa", // violet — rehab, recovery, readiness check-in
+        water: "#4cc9f0", // sky blue — hydration
       },
       fontFamily: {
+        display: ["var(--font-display)", "var(--font-inter)", "system-ui", "sans-serif"],
         sans: [
           "var(--font-inter)",
           "-apple-system",
@@ -39,6 +43,10 @@ const config: Config = {
           "Arial",
           "sans-serif",
         ],
+      },
+      boxShadow: {
+        glow: "0 10px 30px -10px rgba(0, 230, 118, 0.55)",
+        card: "inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 8px 24px -16px rgba(0, 0, 0, 0.8)",
       },
     },
   },

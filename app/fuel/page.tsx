@@ -386,7 +386,7 @@ export default function FuelPage() {
         <div className="mb-3">
           <CalorieBar />
         </div>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Today's Macros</h2>
+        <h2 className="section-title mb-2">Today's Macros</h2>
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="card py-3">
             <p className="text-lg font-bold text-white">{Math.round(todayMacros.protein_g)}g</p>
@@ -404,7 +404,7 @@ export default function FuelPage() {
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Today's Meals</h2>
+        <h2 className="section-title mb-2">Today's Meals</h2>
         {loadingData ? (
           <Spinner />
         ) : todayMeals.length === 0 ? (
@@ -429,7 +429,7 @@ export default function FuelPage() {
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Meal History</h2>
+        <h2 className="section-title mb-2">Meal History</h2>
         {loadingData ? (
           <Spinner />
         ) : historyMeals.length === 0 ? (

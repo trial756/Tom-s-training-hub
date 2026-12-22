@@ -28,8 +28,11 @@ Tom sets a goal; the app prescribes the plan. He does not want to pick exercises
 - Background `#080808` · Cards `#0f0f0f` · Borders `#242424`
 - Text `#f5f5f5` · Muted `#9a9a9a` · Faint `#6b6b6b`
 - Accent/primary (electric green) `#00e676` · Danger `#ff5277`
+- Complements, one job each (Tom, Dec 2026: "complimentary colors… maintain overall cohesion"): violet `#a78bfa` (`recover`) for rehab, recovery and the readiness check-in; sky blue `#4cc9f0` (`water`) for hydration; teal `#2ec4b6` (`run`) runs; amber `#ffb703` (`fuel`) food and warnings. Green stays the primary for training and buttons.
 - Dark theme throughout, mobile-first, minimum 44px tap targets
-- Font: Inter / system-ui
+- Font: Inter for reading; **Barlow Condensed** (`font-display`, heavy italic caps via `.display` / `.section-title`) for headlines and big numbers — the bolder, sporty look Tom chose (Dec 2026)
+- Shared classes in `app/globals.css`: `.card` (sheen + soft shadow), `.card-hero` (green/violet glow, Today's lead card), `.card-recover`, `.eyebrow`, `.btn-primary` (glow)
+- **Today opens with a hero** (`components/TodayHero.tsx`): readiness ring (score, two-colour arc by band), the day's session as a big headline, the week's days as a progress strip, and the one button that matters (Start / Resume workout, else Log run, else "Done for today"); the day card below holds the detail. The rehab card asks its ratings **one at a time** (next unanswered first, answered ones fold into chips you tap to change; the shift question offers "Not yet / day off"), with the Phase 2 criteria folded behind a "Phase 2: n/4" line.
 
 ---
 

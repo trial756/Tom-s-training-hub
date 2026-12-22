@@ -32,9 +32,10 @@ export default function BottomNav() {
     const active = pathname === t.href || (t.href === "/goals" && pathname === "/marathon");
     const Icon = t.icon;
     return (
-      <Link key={t.href} href={t.href} className="flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors">
+      <Link key={t.href} href={t.href} className="relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors">
+        {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-accent shadow-glow" />}
         <Icon active={active} />
-        <span className={`text-[10px] font-medium ${active ? "text-accent" : "text-faint"}`}>{t.label}</span>
+        <span className={`text-[10px] font-semibold uppercase tracking-wider ${active ? "text-accent" : "text-faint"}`}>{t.label}</span>
       </Link>
     );
   };
@@ -43,7 +44,7 @@ export default function BottomNav() {
   return (
     <>
       {sheetOpen && <LogSheet onClose={() => setSheetOpen(false)} />}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-base-700 bg-base-950/95 backdrop-blur">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/5 bg-base-950/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-lg items-stretch justify-between px-1 pb-[calc(env(safe-area-inset-bottom)+4px)] pt-1">
           {LEFT.map(tab)}
           <div className="flex flex-1 items-center justify-center">
@@ -52,8 +53,8 @@ export default function BottomNav() {
               aria-label={sheetOpen ? "Close log menu" : "Log something"}
               aria-expanded={sheetOpen}
               onClick={() => setSheetOpen((v) => !v)}
-              className={`-mt-5 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-95 ${
-                logActive && !sheetOpen ? "bg-accent ring-4 ring-accent/25" : "bg-accent"
+              className={`-mt-6 flex h-[60px] w-[60px] items-center justify-center rounded-full shadow-[0_8px_28px_-6px_rgba(0,230,118,0.7)] ring-4 ring-base-950 transition-transform active:scale-95 ${
+                logActive && !sheetOpen ? "bg-accent outline outline-2 outline-offset-4 outline-accent/40" : "bg-accent"
               }`}
             >
               <svg

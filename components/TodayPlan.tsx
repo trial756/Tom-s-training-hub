@@ -19,8 +19,8 @@ import {
 const DOW = ["S", "M", "T", "W", "T", "F", "S"];
 
 const STATUS_STYLE: Record<string, string> = {
-  done: "bg-accent text-base-950 border-accent",
-  today: "bg-base-800 text-ink border-accent",
+  done: "bg-accent text-base-950 border-accent shadow-glow",
+  today: "bg-accent/10 text-ink border-accent",
   off_script: "bg-fuel/20 text-fuel border-fuel/40",
   missed: "bg-base-900 text-faint border-base-700",
   upcoming: "bg-base-800 text-muted border-base-700",
@@ -156,12 +156,12 @@ export default function TodayPlan({
                     key={day.date}
                     ref={isTodayBtn ? todayRef : undefined}
                     onClick={() => onSelectDate(day.date)}
-                    className={`w-11 shrink-0 snap-center rounded-xl border py-2 text-center transition-colors ${
+                    className={`w-11 shrink-0 snap-center rounded-2xl border py-2 text-center transition-all active:scale-95 ${
                       STATUS_STYLE[day.status] ?? STATUS_STYLE.upcoming
                     } ${active ? "ring-2 ring-accent/60" : ""}`}
                   >
                     <span className="block text-[10px] font-medium opacity-70">{DOW[d.getDay()]}</span>
-                    <span className="block text-sm font-bold">{d.getDate()}</span>
+                    <span className="block font-display text-lg font-bold leading-tight">{d.getDate()}</span>
                   </button>
                 );
               })}
@@ -171,13 +171,13 @@ export default function TodayPlan({
       </div>
 
       {/* Selected day */}
-      <div className="card">
+      <div id="day-card" className="card scroll-mt-4">
         <div className="mb-2 flex items-start justify-between gap-2">
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-faint">
+            <p className="eyebrow">
               {isToday ? "Today" : dayName(selected?.date ?? "")}
             </p>
-            <h2 className="text-lg font-bold text-ink">
+            <h2 className="display mt-1 text-[26px] text-ink">
               {session?.title ??
                 (pending
                   ? planningWeek === selectedWeekStart
@@ -286,9 +286,7 @@ export default function TodayPlan({
           </div>
           ))}
 
-        {canLog && isToday && session.exercises.length > 0 && (!selected?.loggedLift || hasActiveWorkout()) && (
-          <StartWorkoutButton session={session} date={selected.date} />
-        )}
+        {/* Today's Start workout lives in the hero at the top of the page. */}
 
         {canLog && (run || session.exercises.length > 0) && (
           <div className="mt-3 flex gap-2">
@@ -331,11 +329,9 @@ export default function TodayPlan({
 export type { PlanDay };
 
 /** One half of a day's session — a ✓ once that half is logged, so the other stays reachable. */
-/** A workout started or paused on this phone (it may already have logged its first half). */
-const hasActiveWorkout = () => typeof window !== "undefined" && !!loadActiveWorkout();
 
 /** Opens workout mode with today's exercises, or the workout already under way. */
-function StartWorkoutButton({ session, date }: { session: PlanSession; date: string }) {
+export function StartWorkoutButton({ session, date }: { session: PlanSession; date: string }) {
   const router = useRouter();
   const [active, setActive] = useState(false);
   useEffect(() => setActive(!!loadActiveWorkout()), []);
@@ -356,7 +352,7 @@ function StartWorkoutButton({ session, date }: { session: PlanSession; date: str
   );
 }
 
-function LogButton({ href, done, label, primary }: { href: string; done: boolean; label: string; primary: boolean }) {
+export function LogButton({ href, done, label, primary }: { href: string; done: boolean; label: string; primary: boolean }) {
   if (done) {
     return (
       <span className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-accent/40 text-sm font-medium text-accent">

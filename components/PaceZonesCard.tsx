@@ -20,7 +20,7 @@ export default function PaceZonesCard({ zones }: { zones: PaceZones }) {
   return (
     <div className="card space-y-3">
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-400">Paces &amp; heart rate</p>
+        <p className="eyebrow">Paces &amp; heart rate</p>
         <p className="text-xs text-muted">The plan uses these. They update as you log runs.</p>
       </div>
       <div className="divide-y divide-base-700">

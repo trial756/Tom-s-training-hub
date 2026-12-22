@@ -42,7 +42,7 @@ export default function CalorieBar() {
     <button type="button" onClick={() => setOpen((v) => !v)} className="card block w-full space-y-2 text-left">
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-wide text-gray-400">Calories · {MODE_LABEL[t.mode]}</p>
+          <p className="eyebrow">Calories · {MODE_LABEL[t.mode]}</p>
           <p className="text-lg font-semibold tabular-nums text-ink">
             {fmt(day.consumed)} <span className="text-sm font-normal text-muted">/ {fmt(t.target)}</span>
           </p>

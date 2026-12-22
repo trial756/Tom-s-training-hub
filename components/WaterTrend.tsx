@@ -25,7 +25,7 @@ export default function WaterTrend() {
   return (
     <div className="card space-y-2">
       <div className="flex items-baseline justify-between">
-        <p className="text-xs uppercase tracking-wide text-gray-400">Water · 14 days</p>
+        <p className="eyebrow">Water · 14 days</p>
         <p className="text-xs text-muted">{logged.length ? `${avg} oz a day on ${logged.length} logged days` : "Nothing logged yet"}</p>
       </div>
       <div className="relative" style={{ height: H }}>
@@ -35,7 +35,7 @@ export default function WaterTrend() {
             <div
               key={d.day}
               title={`${d.day}: ${Math.round(d.oz)} oz`}
-              className={`flex-1 rounded-t ${d.oz >= data.target.oz ? "bg-run" : d.oz > 0 ? "bg-run/50" : "bg-base-800"}`}
+              className={`flex-1 rounded-t ${d.oz >= data.target.oz ? "bg-water" : d.oz > 0 ? "bg-water/50" : "bg-base-800"}`}
               style={{ height: Math.max(2, (d.oz / max) * H) }}
             />
           ))}

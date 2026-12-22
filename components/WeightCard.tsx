@@ -74,7 +74,7 @@ export default function WeightCard() {
   return (
     <div className="card space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-xs uppercase tracking-wide text-gray-400">Body weight</p>
+        <p className="eyebrow">Body weight</p>
         {latest && <p className="text-xs text-muted">Trend {lb(latest.trend)} lb</p>}
       </div>
       <GoalRow trendLb={latest?.trend ?? null} />

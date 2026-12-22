@@ -779,7 +779,7 @@ export default function RunsPage() {
       )}
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Recent Runs</h2>
+        <h2 className="section-title mb-2">Recent Runs</h2>
         <input
           type="text"
           className="input-field mb-3"

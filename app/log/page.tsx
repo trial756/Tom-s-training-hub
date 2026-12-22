@@ -326,7 +326,7 @@ export default function LogPage() {
       )}
 
       <div className="mt-6 px-4">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Recent</h2>
+        <h2 className="section-title mb-2">Recent</h2>
         {loadingRecent ? (
           <Spinner />
         ) : recent.length === 0 ? (

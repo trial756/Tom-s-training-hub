@@ -208,14 +208,14 @@ export default function ProgressPage() {
       <div className="mt-2 space-y-6 px-4">
         <LiftProgress />
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Body</h2>
+          <h2 className="section-title">Body</h2>
           <WeightCard />
           <WaterTrend />
         </section>
       </div>
 
       <div className="mt-6 px-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Stats</h2>
+        <h2 className="section-title">Stats</h2>
       </div>
 
       <div className="mt-2 flex gap-2 px-4">
@@ -257,7 +257,7 @@ export default function ProgressPage() {
           </div>
 
           <div className="mt-4 px-4">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Muscle Groups Hit</h2>
+            <h2 className="section-title mb-2">Muscle Groups Hit</h2>
             {stats.muscleGroups.length === 0 ? (
               <div className="card">
                 <p className="text-sm text-gray-500">
@@ -290,7 +290,7 @@ export default function ProgressPage() {
 
           {trends && (
             <div className="mt-6 px-4">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Trends</h2>
+              <h2 className="section-title mb-2">Trends</h2>
               <ChartCarousel>
 
               <ChartFrame
@@ -422,7 +422,7 @@ export default function ProgressPage() {
 
           <div className="mt-4 px-4">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">AI Coaching Summary</h2>
+              <h2 className="section-title">AI Coaching Summary</h2>
               {!summary && (
                 <button
                   onClick={generateSummary}
@@ -477,7 +477,7 @@ export default function ProgressPage() {
           </div>
 
           <div className="mt-4 px-4">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Daily Summary</h2>
+            <h2 className="section-title mb-2">Daily Summary</h2>
             {activeDays.length === 0 ? (
               <p className="text-sm text-gray-500">Nothing logged in this range.</p>
             ) : (
@@ -510,7 +510,7 @@ export default function ProgressPage() {
         </Link>
         <button
           onClick={() => setBackupOpen((v) => !v)}
-          className="text-sm font-semibold uppercase tracking-wide text-gray-500"
+          className="section-title"
         >
           Data Backup {backupOpen ? "▲" : "▼"}
         </button>
