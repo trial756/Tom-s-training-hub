@@ -41,6 +41,9 @@ async function parseWithTool<T>(opts: {
   /** A photo to read alongside the text (meal photos). */
   image?: { mediaType: "image/jpeg" | "image/png" | "image/webp"; data: string };
 }): Promise<T> {
+  // The screen tests (e2e/) stand in for the model with canned answers.
+  const fake = (globalThis as { __TTH_SIM_AI__?: (tool: string, text: string) => unknown }).__TTH_SIM_AI__;
+  if (fake) return fake(opts.toolName, opts.userText) as T;
   const response = await client().messages.create({
     model: MODEL,
     // Generous on purpose: a week plan with exercises, loads and rationale

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { completedExercises, elapsedMinutes, emptyWorkout, firstNumber, pauseWorkout, restFor, resumeWorkout, stopTimers, workoutFromSession, workoutText } from "../lib/workoutSession";
+import { completedExercises, elapsedMinutes, emptyWorkout, firstNumber, pauseWorkout, restFor, resumeWorkout, stopTimers, targetReps, workoutFromSession, workoutText } from "../lib/workoutSession";
 import type { PlanSession } from "../lib/planner/types";
 import { liftTitleFor } from "../lib/planner/runPlan";
 
@@ -30,7 +30,7 @@ test("a planned session opens with its sets prefilled from the targets", () => {
   assert.equal(squat.target, "3 × 5 @ 185 lb");
   assert.equal(squat.restSec, 180);
   assert.equal(w.exercises[1].sets[0].weight, "");
-  assert.equal(w.exercises[1].sets[0].reps, "12");
+  assert.equal(w.exercises[1].sets[0].reps, "15");
   assert.equal(w.exercises[1].cue, "Pause at the top");
   assert.equal(w.exercises[2].restSec, 45); // core
 });
@@ -85,7 +85,7 @@ test("holds are timed: seconds, each side where it applies, logged as seconds", 
     { reps: null, weight: null, weight_unit: null, seconds: 30 },
     { reps: null, weight: null, weight_unit: null, seconds: 35 },
   ]);
-  assert.equal(workoutText(w), "Core & hips\nSide Plank (each side): 30s, 35s\nStanding Calf Raise: 135x12");
+  assert.equal(workoutText(w), "Core & hips\nSide Plank (each side): 30s, 35s\nStanding Calf Raise: 135x15");
 });
 
 test("a run day's lift title leaves the miles to the run", () => {
@@ -123,11 +123,20 @@ test("every planned exercise brings its how-to into workout mode", () => {
 // Tom, Dec 2026: Finish has to stop the countdown.
 test("finish stops the rest countdown and any hold", () => {
   const t0 = 1_000_000;
-  const w = { ...emptyWorkout("2026-12-21"), startedAt: t0, restEndsAt: t0 + 90_000, restTotal: 90, hold: { exId: "a", set: 0, side: 1, sides: 1, seconds: 30, endsAt: t0 + 30_000, switchUntil: null } };
+  const w = { ...emptyWorkout("2026-12-21"), startedAt: t0, restEndsAt: t0 + 90_000, restTotal: 90, hold: { exId: "a", set: 0, side: 1 as const, sides: 1 as const, seconds: 30, endsAt: t0 + 30_000, switchUntil: null } };
   const s = stopTimers(w);
   assert.equal(s.restEndsAt, null);
   assert.equal(s.restTotal, null);
   assert.equal(s.hold, null);
   const idle = emptyWorkout("2026-12-21");
   assert.equal(stopTimers(idle), idle, "nothing running, nothing changes");
+});
+
+// Tom, Dec 2026: the plan shows the range, logging aims for the top of it.
+test("a rep range is logged at its top; a single number stays as it is", () => {
+  assert.equal(targetReps("5-6"), "6");
+  assert.equal(targetReps("8–10 per side"), "10");
+  assert.equal(targetReps("10"), "10");
+  assert.equal(targetReps("3 x 10"), "10");
+  assert.equal(targetReps(""), "");
 });

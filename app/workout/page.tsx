@@ -124,15 +124,17 @@ export default function WorkoutPage() {
     };
   }, [backup]);
 
+  // Saved outside React's state updater: saving tells the workout pill, and a
+  // pill update from inside an updater is a set-state-while-rendering error
+  // (found by the screen tests, Dec 2026).
   const update = useCallback((fn: (w: ActiveWorkout) => ActiveWorkout) => {
-    setW((cur) => {
-      // A discarded workout's timers mustn't write it back to the phone.
-      if (!cur || discarded.current || finished.current) return cur;
-      const next = { ...fn(cur), updatedAt: Date.now() };
-      saveActiveWorkout(next, { keepTime: true });
-      latest.current = next;
-      return next;
-    });
+    const cur = latest.current;
+    // A discarded workout's timers mustn't write it back to the phone.
+    if (!cur || discarded.current || finished.current) return;
+    const next = { ...fn(cur), updatedAt: Date.now() };
+    latest.current = next;
+    saveActiveWorkout(next, { keepTime: true });
+    setW(next);
   }, []);
 
   // The clock and rest countdown. Times are absolute, so a phone that slept

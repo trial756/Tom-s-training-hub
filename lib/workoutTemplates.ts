@@ -1,6 +1,6 @@
 import { exerciseKey } from "@/lib/exerciseNames";
 import { cueFor } from "@/lib/exerciseCues";
-import { firstNumber, holdSeconds, isTimed, restFor, sidesFor, type ActiveExercise, type ActiveWorkout } from "@/lib/workoutSession";
+import { holdSeconds, targetReps, isTimed, restFor, sidesFor, type ActiveExercise, type ActiveWorkout } from "@/lib/workoutSession";
 
 // ── Quick-start templates for the Log page ────────────────────────────
 //
@@ -122,7 +122,7 @@ export function draftExercise(name: string, sets = 3, reps = "", recent: RecentS
   const timed = isTimed(reps, name);
   const last = recent[exerciseKey(name)];
   const weight = last && !timed ? String(last.weight) : "";
-  const r = timed ? holdSeconds(reps) || "30" : (last ? String(last.reps) : "") || firstNumber(reps);
+  const r = timed ? holdSeconds(reps) || "30" : (last ? String(last.reps) : "") || targetReps(reps);
   return { id: uid(), name, timed, sets: Array.from({ length: Math.max(1, sets) }, () => ({ weight, reps: r })) };
 }
 
