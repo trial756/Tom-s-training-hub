@@ -14,6 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { addDays, dowOf, installClock, setClock } from "./clock";
 import { FakeDb } from "./fakeDb";
 import { makeFakePlanner, rng, type PlannerNoise } from "./fakePlanner";
+import { Body, type BodyOptions } from "./body";
 
 installClock();
 
@@ -58,6 +59,14 @@ interface Persona {
   rehab?: { startedOn: string; endedOn: string };
   /** Doesn't start the race (race day skipped like any other day). */
   dns?: boolean;
+  /**
+   * A body whose strength responds to training (sim/body.ts): sets are done
+   * for what it can lift, and the report follows whether the app's progress
+   * (best set, status, next load) tracks what the body really did.
+   */
+  body?: BodyOptions;
+  /** Last day simulated when no --to is given (long-term personas run a year). */
+  until?: string;
   /** Days the app isn't opened at all; the athlete still trains (an easy 4 mi). */
   appOff?: (date: string) => boolean;
 }
@@ -180,6 +189,31 @@ const PERSONAS: Persona[] = [
     dns: true,
     decide: ({ r }) => (r() < 0.15 ? { kind: "skip", why: "random miss" } : { kind: "planned" }),
   },
+  // ── Long-term progress (Tom, Dec 2026): does following the plan show improvement? ──
+  {
+    name: "follower",
+    about: "Follows the plan for a year (Achilles rehab Dec 20–Jan 9) with a body that gets stronger, aiming for the top of each rep range.",
+    body: { ceiling: 1.3 },
+    rehab: { startedOn: "2026-12-20", endedOn: "2027-01-09" },
+    until: "2027-12-21",
+    decide: () => ({ kind: "planned" }),
+  },
+  {
+    name: "followerLowEnd",
+    about: "The same year, but doing the bottom of each rep range (how logging used to default).",
+    body: { ceiling: 1.3, lowEnd: true },
+    rehab: { startedOn: "2026-12-20", endedOn: "2027-01-09" },
+    until: "2027-12-21",
+    decide: () => ({ kind: "planned" }),
+  },
+  {
+    name: "plateau",
+    about: "Follows the plan for a year, but the body tops out about 8% above where it started: the app should say so.",
+    body: { ceiling: 1.08 },
+    rehab: { startedOn: "2026-12-20", endedOn: "2027-01-09" },
+    until: "2027-12-21",
+    decide: () => ({ kind: "planned" }),
+  },
   {
     name: "sloppyAI",
     about: "A perfect athlete with a sloppy planner — isolates what the code fixes from what the model gets wrong.",
@@ -195,16 +229,18 @@ const PACE: Record<string, number> = { Easy: 600, Long: 560, Tempo: 460, "Marath
 async function main() {
   const args = process.argv.slice(2);
   const from = args.find((a) => a.startsWith("--from="))?.slice(7) ?? "2026-10-04";
-  const to = args.find((a) => a.startsWith("--to="))?.slice(5) ?? "2027-03-13";
+  const toArg = args.find((a) => a.startsWith("--to="))?.slice(5);
   const only = args.filter((a) => !a.startsWith("--"));
-  const personas = only.length ? PERSONAS.filter((p) => only.includes(p.name)) : PERSONAS;
+  // The year-long progress personas run only when named.
+  const personas = only.length ? PERSONAS.filter((p) => only.includes(p.name)) : PERSONAS.filter((p) => !p.body);
   mkdirSync("sim/out", { recursive: true });
 
   const route = await import("@/app/api/plan/route");
   const { exerciseKey } = await import("@/lib/exerciseNames");
   const { isHard, isLong, hasLegWork, isLight, upperGroupsOf, groupsOfNames } = await import("@/lib/planner/validate");
   const { blockOf, hasRun } = await import("@/lib/planner/blocks");
-  const { firstNumber, holdSeconds, isTimed } = await import("@/lib/workoutSession");
+  const { firstNumber, holdSeconds, isTimed, targetReps } = await import("@/lib/workoutSession");
+  const { liftTrends } = await import("@/lib/planner/progression");
   const { blockForWeek, DEFAULT_GOALS } = await import("@/lib/goals");
   const { recoveryCapsFor } = await import("@/lib/planner/raceDays");
   const { unusualRun } = await import("@/lib/runSanity");
@@ -212,6 +248,9 @@ async function main() {
   const summaries: string[] = [];
 
   for (const persona of personas) {
+    const to = toArg ?? persona.until ?? "2027-03-13";
+    const body = persona.body ? new Body(persona.body) : null;
+    const progress: { date: string; lifts: Record<string, { max: number | null; appBest: number | null; status: string; last: string | null }> }[] = [];
     const db = new FakeDb();
     (globalThis as { __TTH_SIM_DB__?: unknown }).__TTH_SIM_DB__ = db;
     const seed = [...persona.name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
@@ -249,10 +288,13 @@ async function main() {
         const timed = isTimed(e.reps, e.name);
         const n = Math.max(1, Number(e.sets) || 3);
         const w = Number(firstNumber(e.target)) || null;
+        // A body that lifts what it can (long-term personas); otherwise the target, top of the range, as logging defaults.
+        if (body && w && !timed)
+          return { name: e.name, sets: body.perform(date, e.name, n, e.reps, w).map((x) => ({ ...x, weight_unit: "lb" })) };
         return {
           name: e.name,
           sets: Array.from({ length: n }, () =>
-            timed ? { reps: null, weight: null, weight_unit: null, seconds: Number(holdSeconds(e.reps)) || 30 } : { reps: Number(firstNumber(e.reps)) || 10, weight: w, weight_unit: w ? "lb" : null }
+            timed ? { reps: null, weight: null, weight_unit: null, seconds: Number(holdSeconds(e.reps)) || 30 } : { reps: Number(targetReps(e.reps)) || 10, weight: w, weight_unit: w ? "lb" : null }
           ),
         };
       });
@@ -495,6 +537,17 @@ async function main() {
         }
       }
       missedYesterday = act.kind === "skip" || act.kind === "junk";
+      // Saturday nights: what the Progress tab would show for every lift, against the true max.
+      if (body && dowOf(date) === 6) {
+        const logged = [...(db.table("workouts") as { logged_at: string; counts_as_training?: boolean; exercises: never[] }[]), ...logs.filter((l) => l.workout).map((l) => l.workout as never)];
+        const trends = liftTrends(logged.filter((w: { counts_as_training?: boolean }) => w.counts_as_training !== false), new Date(`${date}T23:00:00`));
+        const snap: (typeof progress)[number]["lifts"] = {};
+        for (const [key, t] of trends) {
+          if (!body.lifts.has(key)) continue;
+          snap[key] = { max: body.maxOn(key, date), appBest: t.best?.e1rm ?? null, status: t.status, last: t.last ? `${t.last.topWeight}x${t.last.repsAtTop}` : null };
+        }
+        progress.push({ date, lifts: snap });
+      }
       actions.push({ date, planned: today?.title ?? null, did });
       if (late > 0) for (const l of logs) pendingLogs.push({ at: addDays(date, late), date, ...l });
       else
@@ -571,6 +624,11 @@ async function main() {
       actions,
     };
     writeFileSync(`sim/out/${persona.name}.json`, JSON.stringify(report, null, 2));
+    if (body) {
+      const md = progressReport(persona, body, progress);
+      writeFileSync(`sim/out/progress-${persona.name}.md`, md);
+      summaries.push(md);
+    }
 
     const raceWeeks = weeks.filter((w) => typeof w.target === "number");
     const under = raceWeeks.filter((w) => (w.pctOfTarget as number) < 75).map((w) => `${w.week} ${w.miles}/${w.target}`);
@@ -595,6 +653,66 @@ async function main() {
   }
   writeFileSync("sim/out/summary.md", summaries.join("\n"));
   console.log("\n" + summaries.join("\n"));
+}
+
+/**
+ * The long-term report: for the most-trained lifts, what the body really did
+ * against what the app showed, month by month, and where the two disagree —
+ * a stall the app called progress, or progress it called a stall.
+ */
+function progressReport(
+  persona: Persona,
+  body: Body,
+  progress: { date: string; lifts: Record<string, { max: number | null; appBest: number | null; status: string; last: string | null }> }[]
+): string {
+  const counts = [...body.lifts.entries()].map(([k, l]) => [k, l.history.length - 1] as const).filter(([, n]) => n >= 10);
+  const tracked = counts.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k]) => k);
+  const pct = (a: number, b: number) => `${b >= a ? "+" : ""}${Math.round(((b - a) / a) * 1000) / 10}%`;
+  const lines = [`### progress · ${persona.name}`, persona.about, ""];
+
+  const falseStall: string[] = [];
+  const missedStall: string[] = [];
+  const firstFlat = new Map<string, string>();
+  const firstStalled = new Map<string, string>();
+  for (const key of tracked) {
+    const series = progress.map((p) => ({ date: p.date, ...p.lifts[key] })).filter((x) => x.max != null);
+    for (let i = 0; i < series.length; i++) {
+      const x = series[i];
+      const back4 = series[i - 4];
+      const back6 = series[i - 6];
+      if (x.status === "stalled" && back4 && x.max! >= back4.max! * 1.02) falseStall.push(`${x.date} ${body.lifts.get(key)!.name}: called stalled, true max ${back4.max}→${x.max}`);
+      const flat = back6 && x.max! < back6.max! * 1.005;
+      if (flat && !firstFlat.has(key)) firstFlat.set(key, x.date);
+      // A real new best is followed by a few weeks of "progressing"; only a best that hasn't moved in 6 weeks either is a miss.
+      const appFlat = back6 && x.appBest != null && back6.appBest != null && x.appBest <= back6.appBest;
+      if (flat && appFlat && x.status === "progressing" && firstFlat.has(key) && Date.parse(x.date) - Date.parse(firstFlat.get(key)!) > 28 * 86400000)
+        missedStall.push(`${x.date} ${body.lifts.get(key)!.name}: true max flat ${back6.max}→${x.max} for 6+ weeks, shown progressing`);
+      if (x.status === "stalled" && !firstStalled.has(key) && firstFlat.has(key)) firstStalled.set(key, x.date);
+    }
+  }
+
+  lines.push("| lift | true max: start → end | app's best: start → end | status at end |", "|---|---|---|---|");
+  for (const key of tracked) {
+    const series = progress.map((p) => p.lifts[key]).filter((x) => x?.max != null);
+    const withApp = series.filter((x) => x.appBest != null);
+    if (!series.length || !withApp.length) continue;
+    const l = body.lifts.get(key)!;
+    const a0 = withApp[0].appBest!, a1 = withApp[withApp.length - 1].appBest!;
+    lines.push(`| ${l.name} | ${l.start} → ${Math.round(l.max)} (${pct(l.start, l.max)}) | ${a0} → ${a1} (${pct(a0, a1)}) | ${series[series.length - 1].status} |`);
+  }
+  lines.push("", "Month by month (true max / app's best · status):", "");
+  const months = progress.filter((p, i) => i === 0 || p.date.slice(0, 7) !== progress[i - 1].date.slice(0, 7));
+  lines.push(`| month | ${tracked.map((k) => body.lifts.get(k)!.name).join(" | ")} |`, `|---|${tracked.map(() => "---").join("|")}|`);
+  for (const m of months)
+    lines.push(`| ${m.date.slice(0, 7)} | ${tracked.map((k) => (m.lifts[k] ? `${m.lifts[k].max} / ${m.lifts[k].appBest ?? "—"} · ${m.lifts[k].status}` : "—")).join(" | ")} |`);
+  lines.push(
+    "",
+    `- called stalled while really improving (2%+ in 4 weeks): ${falseStall.length}${falseStall.length ? ` — e.g. ${falseStall.slice(0, 3).join("; ")}` : ""}`,
+    `- shown progressing while really flat for 6+ weeks: ${missedStall.length}${missedStall.length ? ` — e.g. ${missedStall.slice(0, 3).join("; ")}` : ""}`,
+    `- plateaus noticed: ${[...firstFlat.keys()].filter((k) => tracked.includes(k)).map((k) => `${body.lifts.get(k)!.name} flat from ${firstFlat.get(k)}, flagged ${firstStalled.get(k) ?? "never"}`).join("; ") || "none"}`,
+    ""
+  );
+  return lines.join("\n");
 }
 
 main().catch((e) => {

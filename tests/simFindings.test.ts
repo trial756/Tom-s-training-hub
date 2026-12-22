@@ -266,3 +266,38 @@ test("a day is hard by what was logged — a key run on an easy day keeps the ne
   const days = scheduleWeek({ sessions, weekDates: WEEK, today: WEEK[3], logs, priorAssignments: prior });
   assert.notEqual(titleOn(days, sessions, WEEK[3]), "MP + Lower", "heavy legs + MP the day after a logged tempo");
 });
+
+// Dec 2026, long-term progress check: following the card at the bottom of
+// the range kept a squat at 185 × 5 for twelve weeks, labelled
+// "progressing" because each repeat counted as a new best.
+test("the same set repeated for four weeks is a stall, not progress", async () => {
+  const { liftTrends } = await import("@/lib/planner/progression");
+  const logs = ["2027-01-04", "2027-01-10", "2027-01-17", "2027-01-24", "2027-02-01", "2027-02-07"].map((d) => ({
+    logged_at: `${d}T18:00:00`,
+    exercises: [{ name: "Barbell Back Squat", sets: [{ reps: 5, weight: 185 }] }],
+  }));
+  const t = [...liftTrends(logs, new Date("2027-02-08T12:00:00")).values()][0];
+  assert.equal(t.status, "stalled");
+  assert.equal(t.best!.date, "2027-01-04");
+});
+
+// Dec 2026, year-long simulation: once a stalled squat moved to its lighter
+// 8–10 block, every prescription was anchored to the old best, so the same
+// weight came back for eleven months while the athlete got 25% stronger.
+test("a stalled lift's 8–10 block adds weight once its top is hit", async () => {
+  const { liftTrends, prescribe } = await import("@/lib/planner/progression");
+  const day = (d: string, reps: number, weight: number) => ({ logged_at: `${d}T18:00:00`, exercises: [{ name: "Barbell Back Squat", sets: [{ reps, weight }] }] });
+  const logs = [
+    day("2027-01-04", 5, 225),
+    day("2027-01-11", 5, 225),
+    day("2027-01-18", 5, 225),
+    day("2027-01-25", 5, 225),
+    day("2027-02-01", 5, 225),
+    day("2027-02-08", 10, 185), // the lighter block, top of the range hit
+  ];
+  const t = [...liftTrends(logs, new Date("2027-02-09T12:00:00")).values()][0];
+  assert.equal(t.status, "stalled");
+  const p = prescribe(t, "heavy")!;
+  assert.equal(p.reps, "8-10");
+  assert.equal(p.target, 195, "the block progresses instead of repeating 185");
+});

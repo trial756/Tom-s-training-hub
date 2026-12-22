@@ -2,6 +2,7 @@ import { DEFAULT_PACE_ZONES, type PaceRange, type PaceZones } from "@/lib/paceZo
 import type { MuscleRegion } from "@/lib/muscles";
 import type { PlanExercise, PlanSession } from "@/lib/planner/types";
 import type { RunType } from "@/lib/types";
+import { targetReps } from "@/lib/workoutSession";
 
 // ── The run half of a planned session ─────────────────────────────────
 //
@@ -123,7 +124,12 @@ export function liftRegionsFor(session: PlanSession): MuscleRegion[] {
 
 /** One exercise per line, so a number can be fixed on its own line one-handed. */
 export function liftPrefill(session: PlanSession): string {
-  const line = (e: PlanExercise) => `${e.name} — ${e.sets}×${e.reps}${e.target ? ` @ ${e.target}` : ""}`;
+  // A rep range is logged at its top ("4×6 (range 5-6)"): that's what moves the weight up.
+  const line = (e: PlanExercise) => {
+    const range = /^\s*\d+\s*[-–]\s*\d+\s*$/.test(e.reps);
+    const reps = range ? `${targetReps(e.reps)} (range ${e.reps})` : e.reps;
+    return `${e.name} — ${e.sets}×${reps}${e.target ? ` @ ${e.target}` : ""}`;
+  };
   return [liftTitleFor(session), ...session.exercises.map(line)].join("\n");
 }
 

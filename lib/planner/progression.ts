@@ -47,7 +47,9 @@ interface SourceWorkout {
 }
 
 const STALL_SESSIONS = 3;
-const STALL_DAYS = 21;
+// Three sessions over four weeks without a new best: a deload week inside
+// three weeks of normal progress isn't a stall.
+const STALL_DAYS = 28;
 
 export function liftTrends(workouts: SourceWorkout[], today: Date = new Date()): Map<string, LiftTrend> {
   const todayKey = localDateKey(today);
@@ -79,7 +81,11 @@ export function liftTrends(workouts: SourceWorkout[], today: Date = new Date()):
   for (const [key, { names, days }] of byKey) {
     const sessions = Array.from(days.values()).sort((a, b) => a.date.localeCompare(b.date));
     const name = Array.from(names.entries()).sort((a, b) => b[1] - a[1])[0][0];
-    const best = sessions.reduce<LiftSession | null>((a, b) => (!a || b.e1rm >= a.e1rm ? b : a), null);
+    // The first session to reach the best: repeating the same set is not a new best (Dec 2026: 185x5 every
+    // session for twelve weeks read as "progressing").
+    // A new best has to beat the old one by more than rounding (0.5%), or a
+    // plateau that wobbles by a pound reads as progress.
+    const best = sessions.reduce<LiftSession | null>((a, b) => (!a || b.e1rm > a.e1rm * 1.005 ? b : a), null);
     const last = sessions[sessions.length - 1] ?? null;
     const sinceBest = best ? sessions.filter((s) => s.date > best.date).length : 0;
     const daysSinceBest = best ? daysBetweenKeys(best.date, todayKey) : null;
@@ -129,7 +135,15 @@ export function prescribe(trend: LiftTrend, role: Role, opts: { fatigued?: boole
   const lower = isLowerBody(trend.pattern);
   const inc = lower ? 10 : 5;
 
-  if (trend.status === "stalled" && role === "heavy" && trend.best) {
+  // A stalled heavy lift moves to a lighter 8–10 block — once. Already in
+  // that block, it progresses by the usual rules; anchoring it to the old
+  // best every time served the same weight forever (Dec 2026 year-long
+  // simulation: a squat stayed at the same 8–10 load for eleven months
+  // while the athlete got 14% stronger).
+  const inVolumeBlock = last.repsAtTop >= ROLE_RANGE.volume[0] - 1 && last.repsAtTop <= ROLE_RANGE.volume[1] + 3;
+  if (trend.status === "stalled" && role === "heavy" && trend.best && inVolumeBlock) {
+    useRole = "volume";
+  } else if (trend.status === "stalled" && role === "heavy" && trend.best) {
     useRole = "volume";
     const [, hi] = ROLE_RANGE.volume;
     const target = roundLoad((trend.best.e1rm / (1 + hi / 30)) * 0.95);

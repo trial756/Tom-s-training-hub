@@ -81,6 +81,22 @@ export function firstNumber(text: string | null | undefined): string {
 }
 
 /**
+ * The reps to aim for: the top of a prescribed range ("5-6" → 6). The plan
+ * shows the range; logging defaults to the top, because double progression
+ * only adds weight once the top is reached (Tom, Dec 2026: following the
+ * card at the low end left a squat at 185 × 5 for twelve weeks).
+ */
+export function targetReps(reps: string | null | undefined): string {
+  const nums = (reps ?? "").match(/\d+(?:\.\d+)?/g);
+  if (!nums) return "";
+  // Only a range at the start ("5-6", "8–10 per side") is a range; "3 x 10" is 10 reps.
+  const range = (reps ?? "").match(/^\s*(\d+)\s*[-–]\s*(\d+)/);
+  if (range) return range[2];
+  const sets = (reps ?? "").match(/^\s*\d+\s*[x×]\s*(\d+)/i);
+  return sets ? sets[1] : nums[0];
+}
+
+/**
  * Rest by how heavy the work is: low-rep compounds need the longest. Core
  * and mobility barely need any.
  */
@@ -121,7 +137,7 @@ export function holdSeconds(reps: string): string {
 function fromPlanExercise(e: PlanExercise, runDay: boolean): ActiveExercise {
   const timed = isTimed(e.reps, e.name);
   const weight = firstNumber(e.target);
-  const reps = timed ? holdSeconds(e.reps) : firstNumber(e.reps);
+  const reps = timed ? holdSeconds(e.reps) : targetReps(e.reps);
   const block = blockOf(e, runDay);
   // A warm-up drill or stretch is ticked once, however many rounds it asks for.
   const count = block === "main" ? Math.max(1, Math.min(10, Number(e.sets) || 3)) : 1;

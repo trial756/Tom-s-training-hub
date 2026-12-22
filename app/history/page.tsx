@@ -310,8 +310,9 @@ function HistoryCard({
 
   return (
     <div className="card">
-      <button type="button" onClick={onToggleExpand} className="flex w-full items-start justify-between gap-2 text-left">
-        <div className="flex-1">
+      {/* The card and its Delete are side by side: a button inside a button breaks the page (screen tests, Dec 2026). */}
+      <div className="flex w-full items-start justify-between gap-2">
+        <button type="button" onClick={onToggleExpand} className="flex-1 text-left">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`pill ${kindColor} capitalize`}>{kind === "workout" ? item.type || kind : kind}</span>
             <span className="text-xs text-gray-500">{formatLoggedAt(item.logged_at, item.created_at)}</span>
@@ -356,17 +357,11 @@ function HistoryCard({
               {item.items.map((i) => i.name).join(", ") || item.raw_text} {item.calories ? `· ${item.calories} cal` : ""}
             </p>
           )}
-        </div>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          className="shrink-0 text-xs text-gray-600 active:text-danger"
-        >
+        </button>
+        <button type="button" onClick={onDelete} className="min-h-[44px] shrink-0 px-1 text-xs text-gray-600 active:text-danger">
           Delete
         </button>
-      </button>
+      </div>
 
       {expanded && kind === "workout" && editing && (
         <div className="mt-3 border-t border-base-700 pt-3">
