@@ -23,20 +23,17 @@ const BAND_COLOR: Record<Band, string> = {
   easy: "text-fuel",
   rest: "text-danger",
 };
-const DOT_COLOR: Record<Band, string> = { push: "bg-accent", normal: "bg-muted", easy: "bg-fuel", rest: "bg-danger" };
+const DOT_COLOR: Record<Band, string> = { push: "bg-accent", normal: "bg-recover", easy: "bg-fuel", rest: "bg-danger" };
 
 /**
  * Morning readiness: a three-tap check-in, then a 0–100 score with the
  * reasons behind it. `hardToday` names today's hard session, if any, so a
  * low score can say what to do about it.
  */
-export default function ReadinessCard({ hardToday }: { hardToday: string | null }) {
+/** The morning's readiness, loaded once for the page: the hero shows the score, the card asks the questions. */
+export function useReadiness() {
   const [data, setData] = useState<ReadinessResponse | null>(null);
-  const [answers, setAnswers] = useState<Partial<CheckIn>>({});
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const load = useCallback(() => {
     fetch("/api/readiness", { cache: "no-store" })
       .then((r) => r.json())
@@ -45,6 +42,26 @@ export default function ReadinessCard({ hardToday }: { hardToday: string | null 
   }, []);
   useEffect(load, [load]);
   useRefreshOn(load, { kinds: ["workout", "run"] });
+  return { data, error, reload: load };
+}
+
+export type { ReadinessResponse };
+export { BAND_COLOR };
+
+export default function ReadinessCard({
+  hardToday,
+  data,
+  reload,
+}: {
+  hardToday: string | null;
+  data: ReadinessResponse | null;
+  reload: () => void;
+}) {
+  const [answers, setAnswers] = useState<Partial<CheckIn>>({});
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = reload;
 
   async function answer(key: keyof CheckIn, value: number) {
     const next = { ...answers, [key]: value };
@@ -78,23 +95,23 @@ export default function ReadinessCard({ hardToday }: { hardToday: string | null 
 
   return (
     <div className="card space-y-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-wide text-gray-400">Readiness</p>
-          <p className={`text-lg font-semibold ${BAND_COLOR[r.band]}`}>{r.label}</p>
+          <p className="eyebrow text-recover">Readiness</p>
+          <p className={`text-base font-semibold ${BAND_COLOR[r.band]}`}>
+            {r.label} <span className="tabular-nums">· {r.score}</span>
+          </p>
           {r.estimate && <p className="text-xs text-faint">Estimate from training load — check in for the real number</p>}
         </div>
-        <div className="text-right">
-          <p className={`text-4xl font-bold tabular-nums leading-none ${BAND_COLOR[r.band]}`}>{r.score}</p>
-          <div className="mt-2 flex justify-end gap-1" aria-label="Last 7 days">
-            {data.history.map((h) => (
-              <span
-                key={h.day}
-                title={`${h.day}: ${h.score}`}
-                className={`h-2 w-2 rounded-full ${DOT_COLOR[h.band]} ${h.checkedIn ? "" : "opacity-40"}`}
-              />
-            ))}
-          </div>
+        <div className="flex gap-1" aria-label="Last 7 days">
+          {data.history.map((h) => (
+            <span
+              key={h.day}
+              title={`${h.day}: ${h.score}`}
+              className={`h-6 w-1.5 rounded-full ${DOT_COLOR[h.band]} ${h.checkedIn ? "" : "opacity-40"}`}
+              style={{ height: `${8 + Math.round((h.score / 100) * 18)}px` }}
+            />
+          ))}
         </div>
       </div>
 
@@ -121,7 +138,7 @@ export default function ReadinessCard({ hardToday }: { hardToday: string | null 
                       aria-pressed={on}
                       onClick={() => answer(q.key, v)}
                       className={`h-11 rounded-xl border text-sm font-semibold ${
-                        on ? "border-accent bg-accent text-base-950" : "border-base-600 bg-base-800 text-muted"
+                        on ? "border-accent bg-accent text-base-950 shadow-glow" : "border-base-600 bg-base-800 text-muted active:bg-base-700"
                       }`}
                     >
                       {v}

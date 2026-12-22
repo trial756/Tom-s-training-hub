@@ -7,8 +7,8 @@ export default function PageHeader({
 }) {
   return (
     <div className="mb-5 px-4">
-      <h1 className="text-2xl font-bold tracking-tight text-white">{title}</h1>
-      {subtitle && <p className="mt-0.5 text-sm text-gray-500">{subtitle}</p>}
+      <h1 className="display text-[40px] text-white">{title}</h1>
+      {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
     </div>
   );
 }

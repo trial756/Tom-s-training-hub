@@ -124,15 +124,15 @@ export default function WaterCard() {
     <div className="card space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <button type="button" className="text-left" onClick={() => setDetails((v) => !v)}>
-          <p className="text-xs uppercase tracking-wide text-gray-400">Water</p>
-          <p className="text-lg font-semibold tabular-nums text-ink">
+          <p className="eyebrow text-water">Water</p>
+          <p className="font-display text-3xl font-bold tabular-nums leading-none text-ink">
             {Math.round(total)} <span className="text-sm font-normal text-muted">/ {day.target.oz} oz</span>
           </p>
         </button>
         <p className={`text-sm ${done ? "text-accent" : "text-muted"}`}>{done ? "Target hit ✓" : `${Math.round(day.target.oz - total)} oz to go`}</p>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-base-800" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-run transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-gradient-to-r from-water/60 to-water shadow-[0_0_12px_rgba(76,201,240,0.5)] transition-[width] duration-300" style={{ width: `${pct}%` }} />
       </div>
 
       <div className="grid grid-cols-4 gap-2">
@@ -142,7 +142,7 @@ export default function WaterCard() {
             type="button"
             disabled={busy}
             onClick={() => drink(oz)}
-            className="min-h-[48px] rounded-xl border border-run/40 bg-run/10 text-sm font-semibold text-ink active:bg-run/25"
+            className="min-h-[48px] rounded-xl border border-water/40 bg-water/10 font-display text-lg font-bold text-ink transition-all active:scale-95 active:bg-water/25"
           >
             {oz} oz
           </button>

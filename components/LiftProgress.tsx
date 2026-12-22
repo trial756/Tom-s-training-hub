@@ -49,7 +49,7 @@ export default function LiftProgress() {
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Lifts</h2>
+        <h2 className="section-title">Lifts</h2>
         <p className="text-xs text-muted">
           {[
             counts.progressing && `${counts.progressing} progressing`,

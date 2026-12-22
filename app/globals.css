@@ -5,6 +5,10 @@
 html,
 body {
   background-color: #080808;
+  background-image: radial-gradient(90% 35% at 85% -8%, rgba(0, 230, 118, 0.08), transparent 70%),
+    radial-gradient(80% 30% at 0% -5%, rgba(167, 139, 250, 0.06), transparent 70%);
+  background-repeat: no-repeat;
+  font-feature-settings: "tnum" 0, "cv11" 1;
   color: #f5f5f5;
   overscroll-behavior-y: none;
 }
@@ -18,16 +22,41 @@ body {
 }
 
 @layer components {
+  /* A faint top sheen and a soft drop so cards sit above the page. */
   .card {
-    @apply rounded-2xl bg-base-900 border border-base-700 p-4;
+    @apply rounded-2xl border border-base-700 bg-base-900 bg-gradient-to-b from-[#131313] to-[#0d0d0d] p-4 shadow-card;
+  }
+
+  /* Today's lead card: a green glow from the corner. */
+  .card-hero {
+    @apply relative overflow-hidden rounded-3xl border border-accent/25 p-5 shadow-card;
+    background: radial-gradient(130% 90% at 100% 0%, rgba(0, 230, 118, 0.18), transparent 55%),
+      radial-gradient(90% 70% at 0% 100%, rgba(167, 139, 250, 0.12), transparent 60%),
+      linear-gradient(180deg, #141414 0%, #0b0b0b 100%);
+  }
+
+  /* A card tinted for one colour's job: violet for recovery and rehab. */
+  .card-recover {
+    @apply border-recover/25;
+    background: radial-gradient(120% 80% at 100% 0%, rgba(167, 139, 250, 0.12), transparent 55%),
+      linear-gradient(180deg, #131313 0%, #0d0d0d 100%);
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-faint;
+  }
+
+  /* Big condensed headline type. */
+  .display {
+    @apply font-display font-extrabold uppercase italic leading-[0.95] tracking-tight;
   }
 
   .btn-primary {
-    @apply rounded-xl bg-accent px-4 py-3 text-center font-semibold text-base-950 active:bg-accent-dark transition-colors disabled:opacity-40;
+    @apply rounded-xl bg-accent px-4 py-3 text-center font-bold text-base-950 shadow-glow transition-all active:scale-[0.98] active:bg-accent-dark disabled:opacity-40 disabled:shadow-none;
   }
 
   .btn-secondary {
-    @apply rounded-xl bg-base-800 border border-base-600 px-4 py-3 text-center font-medium text-ink active:bg-base-700 transition-colors;
+    @apply rounded-xl border border-base-600 bg-base-800 px-4 py-3 text-center font-semibold text-ink transition-all active:scale-[0.98] active:bg-base-700;
   }
 
   .input-field {
@@ -36,5 +65,17 @@ body {
 
   .pill {
     @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@layer components {
+  /* Section headings on every tab. */
+  .section-title {
+    @apply font-display text-lg font-bold uppercase italic tracking-wide text-ink;
   }
 }

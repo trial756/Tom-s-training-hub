@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import PageHeader from "@/components/PageHeader";
 import Spinner from "@/components/Spinner";
 import GoalCountdown from "@/components/GoalCountdown";
 import TodayPlan from "@/components/TodayPlan";
@@ -9,7 +8,8 @@ import BodyMap, { type BodyRegionData } from "@/components/BodyMap";
 import { localDateKey } from "@/lib/format";
 import type { WeekPlan } from "@/lib/planner/types";
 import { useRefreshOn } from "@/lib/refresh";
-import ReadinessCard from "@/components/ReadinessCard";
+import ReadinessCard, { useReadiness } from "@/components/ReadinessCard";
+import TodayHero from "@/components/TodayHero";
 import WaterCard from "@/components/WaterCard";
 import RehabCard from "@/components/RehabCard";
 import { plannedRunFor } from "@/lib/planner/runPlan";
@@ -26,6 +26,7 @@ export default function TodayPage() {
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()));
   const [bodyRegions, setBodyRegions] = useState<BodyRegionData[] | null>(null);
   const [bodyWindow, setBodyWindow] = useState<"7d" | "all">("7d");
+  const readiness = useReadiness();
 
   // Per-section request counters: a reload that lands after a newer one
   // (say, a range toggle mid-refresh) is dropped rather than overwriting it.
@@ -158,13 +159,15 @@ export default function TodayPage() {
 
   return (
     <div>
-      <PageHeader title="Today" subtitle="Your plan for the week." />
-
-      <div className="mb-4 space-y-4 px-4">
+      <h1 className="sr-only">Today</h1>
+      <div className="mb-5 space-y-4 px-4">
+        <TodayHero plan={plan} readiness={readiness.data} />
         <RehabCard />
-        <ReadinessCard hardToday={hardToday} />
+        <ReadinessCard hardToday={hardToday} data={readiness.data} reload={readiness.reload} />
         <WaterCard />
       </div>
+
+      <p className="eyebrow mb-2 px-4">The week</p>
 
       {planLoading ? (
         <Spinner label="Building this week's plan…" />

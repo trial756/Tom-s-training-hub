@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Barlow_Condensed, Inter } from "next/font/google";
 import "./globals.css";
 import BottomNav from "@/components/BottomNav";
 import GarminSync from "@/components/GarminSync";
@@ -9,6 +9,8 @@ import ServiceWorker from "@/components/ServiceWorker";
 import AuthGuard from "@/components/AuthGuard";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+// Headlines and big numbers: condensed and heavy, sporty without losing Inter for reading.
+const display = Barlow_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Tom's Training Hub",
@@ -31,7 +33,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${inter.variable} ${display.variable}`}>
       <body className="min-h-screen bg-base-950 text-ink font-sans">
         <div className="mx-auto flex min-h-screen max-w-lg flex-col">
           <OfflineBar />
