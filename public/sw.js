@@ -92,7 +92,7 @@ async function networkFirst(req, name, key) {
 
 // ── Notifications (the 5pm water check) ──
 self.addEventListener("push", (event) => {
-  let msg = { title: "Training Hub", body: "", url: "/" };
+  let msg = { title: "DIALED", body: "", url: "/" };
   try {
     msg = { ...msg, ...event.data.json() };
   } catch {}

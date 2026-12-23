@@ -13,14 +13,14 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const display = Barlow_Condensed({ subsets: ["latin"], weight: ["600", "700", "800"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Tom's Training Hub",
-  description: "AI-powered training, running, and fueling log for marathon prep.",
+  title: "DIALED",
+  description: "Set the goal; DIALED writes the plan, reads your readiness and adjusts to what you log.",
   manifest: "/manifest.json",
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Training Hub",
+    title: "DIALED",
   },
 };
 

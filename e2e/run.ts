@@ -223,6 +223,33 @@ async function main() {
       return `${m.shortcuts.length} shortcuts`;
     });
 
+    // ── Home-screen widget: connect, read, log water once, disconnect ──
+    await check(page, "widget API: key, summary, water once, disconnect", async () => {
+      await open(page, "/widget-pair");
+      await page.getByRole("button", { name: "Connect widget" }).waitFor();
+      const made = (await (await fetch(`${BASE}/api/widget/keys`, { method: "POST" })).json()) as { id: string; link: string };
+      const key = /S\.key=([^;]+);/.exec(made.link)?.[1];
+      must(!!key && made.link.includes("package=com.tomstraininghub.app"), "no key in the pairing link");
+      const auth = { Authorization: `Bearer ${decodeURIComponent(key!)}` };
+      must((await fetch(`${BASE}/api/widget/v1`)).status === 401, "the summary answered without a key");
+      const before = (await (await fetch(`${BASE}/api/widget/v1`, { headers: auth })).json()) as { v: number; water: { oz: number }; session: { title: string } | null; rehab: unknown };
+      must(before.v === 1 && !!before.session && !!before.rehab, `summary incomplete: ${JSON.stringify(before).slice(0, 200)}`);
+      const drink = JSON.stringify({ oz: 20, client_id: "widgete2e0001" });
+      for (let i = 0; i < 2; i++) {
+        const r = await fetch(`${BASE}/api/widget/v1/water`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: drink });
+        must(r.ok, `water POST ${r.status}`);
+      }
+      const after = (await (await fetch(`${BASE}/api/widget/v1`, { headers: auth })).json()) as { water: { oz: number } };
+      must(after.water.oz === before.water.oz + 20, `water ${before.water.oz} → ${after.water.oz}, expected +20 once`);
+      await open(page, "/devices");
+      await page.getByText("Home-screen widget").first().waitFor();
+      must((await fetch(`${BASE}/api/widget/keys?id=${made.id}`, { method: "DELETE" })).ok, "couldn't disconnect");
+      must((await fetch(`${BASE}/api/widget/v1`, { headers: auth })).status === 401, "a disconnected key still reads");
+      const links = (await (await fetch(`${BASE}/.well-known/assetlinks.json`)).json()) as { target: { package_name: string } }[];
+      must(links[0]?.target.package_name === "com.tomstraininghub.app", "assetlinks missing");
+      return `"${before.session!.title}", water ${before.water.oz} → ${after.water.oz} oz`;
+    });
+
     // ── Weigh-in from the + sheet ──
     await check(page, "weigh-in from the log sheet", async () => {
       await open(page, "/");

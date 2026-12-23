@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DIALED</string>
+    <string name="widget_name">Today</string>
+    <string name="widget_description">Readiness, today\'s session, water and rehab, with one-tap water.</string>
+</resources>
