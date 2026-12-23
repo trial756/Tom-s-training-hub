@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import UndoToast from "@/components/UndoToast";
 import { postOrQueue } from "@/lib/outbox";
 import { notifyDataChanged, useRefreshOn } from "@/lib/refresh";
@@ -19,6 +19,9 @@ function urlBase64ToUint8Array(base64: string) {
   const raw = atob(padded);
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
+
+/** One quick add per page load (dev mode runs effects twice). */
+let quickAddDone = false;
 
 /**
  * Water on Today: one tap per drink (12 / 20 / 30 oz, or any amount), the
@@ -44,6 +47,22 @@ export default function WaterCard() {
   }, []);
   useEffect(load, [load]);
   useRefreshOn(load, { kinds: ["water", "run", "workout", "weight"] });
+
+  // The home-screen shortcut opens Today with ?water=30: log one drink, once.
+  // The address is cleaned first, so a reload or back never logs it twice.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const oz = Number(url.searchParams.get("water"));
+    if (!url.searchParams.has("water")) return;
+    url.searchParams.delete("water");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (quickAddDone || !(oz > 0 && oz <= 200)) return;
+    quickAddDone = true;
+    void drink(oz);
+    cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Is this phone already set up for the reminder?
   useEffect(() => {
@@ -121,7 +140,7 @@ export default function WaterCard() {
   const done = total >= day.target.oz;
 
   return (
-    <div className="card space-y-3">
+    <div ref={cardRef} className="card space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <button type="button" className="text-left" onClick={() => setDetails((v) => !v)}>
           <p className="eyebrow text-water">Water</p>

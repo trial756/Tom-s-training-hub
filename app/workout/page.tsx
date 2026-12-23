@@ -23,7 +23,10 @@ import {
   type ActiveSet,
   type ActiveWorkout,
   stopTimers,
+  workoutFromSession,
 } from "@/lib/workoutSession";
+import { liftTitleFor } from "@/lib/planner/runPlan";
+import type { WeekPlan } from "@/lib/planner/types";
 import { backupWorkout, clearBackup, fetchBackup, pickWorkout, unmarkFinished } from "@/lib/workoutSync";
 import { blockLabel } from "@/lib/planner/blocks";
 import { TEMPLATES, buildTemplate, workoutFromDraft, type RecentSets } from "@/lib/workoutTemplates";
@@ -78,11 +81,38 @@ export default function WorkoutPage() {
       .catch(() => {});
   }, []);
 
+  // Today's planned session as a workout. Gives way to anything already
+  // started meanwhile (a restored backup, or a set ticked while it loaded).
+  async function startTodaysPlan() {
+    try {
+      const res = await fetch("/api/plan");
+      const json = await res.json();
+      const plan = json?.plan as WeekPlan | undefined;
+      const day = plan?.days.find((d) => d.date === plan.today);
+      const session = day?.sessionId ? plan?.sessions.find((x) => x.id === day.sessionId) : undefined;
+      if (!plan?.today || !session || session.exercises.length === 0) return;
+      if (loadActiveWorkout()) return;
+      const next = workoutFromSession(session, plan.today, liftTitleFor(session));
+      saveActiveWorkout(next);
+      latest.current = next;
+      setW((cur) => (cur && cur.exercises.length > 0 ? cur : next));
+    } catch {
+      // No signal: the empty workout stays, and the day chips still work.
+    }
+  }
+
   // Resume the workout on the phone — or the server's copy if the phone lost
   // it or another device moved it on — else start an empty one.
   useEffect(() => {
     const local = loadActiveWorkout();
     setW(local ?? emptyWorkout(localDateKey(new Date())));
+    // The home-screen shortcut (?plan=today) opens today's planned session,
+    // unless a workout is already under way on this phone.
+    const fromPlan = new URLSearchParams(window.location.search).get("plan") === "today";
+    if (fromPlan) {
+      window.history.replaceState(null, "", "/workout");
+      if (!local) void startTodaysPlan();
+    }
     fetchBackup().then((server) => {
       const pick = pickWorkout(local, server);
       if (pick && pick !== local) {
