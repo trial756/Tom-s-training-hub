@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
+import UndoToast from "@/components/UndoToast";
 
 interface Device {
   id: string;
@@ -12,14 +14,37 @@ interface Device {
   current: boolean;
 }
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+interface WidgetKey {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+const when = (iso: string | null | undefined) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "recently";
+};
 
 export default function DevicesPage() {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [enabled, setEnabled] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [widgets, setWidgets] = useState<WidgetKey[] | null>(null);
+  const [pending, setPending] = useState<WidgetKey | null>(null);
+
+  const loadWidgets = useCallback(async () => {
+    const res = await fetch("/api/widget/keys", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setWidgets((await res.json()).keys);
+  }, []);
+
+  async function disconnect(w: WidgetKey) {
+    const res = await fetch(`/api/widget/keys?id=${w.id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) setError("Couldn't disconnect the widget.");
+    setPending(null);
+    await loadWidgets();
+  }
 
   const load = useCallback(async () => {
     try {
@@ -35,7 +60,8 @@ export default function DevicesPage() {
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadWidgets();
+  }, [load, loadWidgets]);
 
   async function remove(device: Device) {
     setBusy(device.id);
@@ -90,7 +116,32 @@ export default function DevicesPage() {
           </div>
         ))}
         {error && <p className="text-sm text-danger">{error}</p>}
+
+        <h2 className="section-title pt-4">Home-screen widget</h2>
+        {widgets
+          ?.filter((w) => w.id !== pending?.id)
+          .map((w) => (
+            <div key={w.id} className="card flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ink">{w.name}</p>
+                <p className="text-xs text-muted">
+                  Connected {when(w.created_at)} · {w.last_used_at ? `last refreshed ${when(w.last_used_at)}` : "not used yet"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPending(w)}
+                className="min-h-[44px] shrink-0 rounded-lg px-3 text-sm text-muted active:text-danger"
+              >
+                Disconnect
+              </button>
+            </div>
+          ))}
+        <Link href="/widget-pair" className="card flex min-h-[44px] items-center text-sm text-accent">
+          Connect a widget →
+        </Link>
       </div>
+      {pending && <UndoToast key={pending.id} label="Widget disconnected" onUndo={() => setPending(null)} onExpire={() => disconnect(pending)} />}
     </div>
   );
 }

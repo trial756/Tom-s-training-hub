@@ -2,9 +2,12 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { COOKIE, RENEW_BELOW_DAYS, authEnabled, cookieOptions, newExpiry, signToken, verifyToken } from "@/lib/deviceAuth";
 
 // Every page and API route needs a signed-in device (lib/deviceAuth.ts),
-// except the sign-in page itself and the daily Garmin cron.
+// except the sign-in page itself, the daily Garmin cron, and the home-screen
+// widget's routes (which take a widget key instead).
 
-const PUBLIC = [/^\/login$/, /^\/api\/auth\/login$/, /^\/manifest\.json$/, /^\/icons\//, /^\/favicon/, /^\/sw\.js$/];
+const PUBLIC = [/^\/login$/, /^\/api\/auth\/login$/, /^\/manifest\.json$/, /^\/icons\//, /^\/favicon/, /^\/sw\.js$/, /^\/\.well-known\/assetlinks\.json$/,
+  // The widget signs in with its own key, checked by the routes (lib/widgetStore.ts).
+  /^\/api\/widget\/v1(\/|$)/];
 
 // Revocation: a device row is checked at most every few minutes per server
 // instance, so "Sign out" on another device takes effect within minutes.
