@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   title: "Tom's Training Hub",
   description: "AI-powered training, running, and fueling log for marathon prep.",
   manifest: "/manifest.json",
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

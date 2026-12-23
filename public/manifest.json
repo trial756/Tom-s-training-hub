@@ -2,9 +2,42 @@
   "name": "Tom's Training Hub",
   "short_name": "Training Hub",
   "description": "AI-powered training, running, and fueling log for marathon prep.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#080808",
   "theme_color": "#080808",
-  "orientation": "portrait"
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Start today's workout",
+      "short_name": "Workout",
+      "url": "/workout?plan=today",
+      "icons": [{ "src": "/icons/shortcut-workout.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Add 30 oz water",
+      "short_name": "+30 oz",
+      "url": "/?water=30",
+      "icons": [{ "src": "/icons/shortcut-water.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Log a run",
+      "short_name": "Log run",
+      "url": "/runs",
+      "icons": [{ "src": "/icons/shortcut-run.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Log a meal",
+      "short_name": "Log meal",
+      "url": "/fuel",
+      "icons": [{ "src": "/icons/shortcut-meal.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
 }

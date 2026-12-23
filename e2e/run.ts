@@ -190,6 +190,39 @@ async function main() {
       return `${after.totalOz} oz today`;
     });
 
+    // ── Home-screen shortcuts (public/manifest.json) ──
+    await check(page, "shortcut: +30 oz logs once, even after a reload", async () => {
+      const before = ((await (await fetch(`${BASE}/api/water`)).json()) as { totalOz?: number }).totalOz ?? 0;
+      const posted = page.waitForResponse((r) => r.url().endsWith("/api/water") && r.request().method() === "POST", { timeout: 60_000 });
+      await open(page, "/?water=30");
+      await posted;
+      must(!page.url().includes("water="), `address not cleaned: ${page.url()}`);
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForTimeout(1000);
+      const after = ((await (await fetch(`${BASE}/api/water`)).json()) as { totalOz?: number }).totalOz ?? 0;
+      must(after - before === 30, `water went ${before} → ${after}`);
+      return `${before} → ${after} oz`;
+    });
+
+    await check(page, "shortcut: Workout opens today's planned session", async () => {
+      await page.evaluate(() => Object.keys(localStorage).filter((k) => /workout/i.test(k)).forEach((k) => localStorage.removeItem(k)));
+      await open(page, "/workout?plan=today");
+      await page.getByText("Calf Raise Isometric Hold").first().waitFor({ timeout: 30_000 });
+      must(!page.url().includes("plan="), `address not cleaned: ${page.url()}`);
+      await page.getByRole("button", { name: /Discard/ }).first().click();
+      return "today's rehab session loaded";
+    });
+
+    await check(page, "manifest has icons and shortcuts", async () => {
+      const m = (await (await fetch(`${BASE}/manifest.json`)).json()) as { icons: { src: string }[]; shortcuts: { url: string; icons: { src: string }[] }[] };
+      must(m.icons.length >= 3 && m.shortcuts.length === 4, "icons or shortcuts missing");
+      for (const src of [...m.icons.map((i) => i.src), ...m.shortcuts.flatMap((x) => x.icons.map((i) => i.src))]) {
+        const r = await fetch(`${BASE}${src}`);
+        must(r.ok && (r.headers.get("content-type") ?? "").includes("png"), `${src} not served`);
+      }
+      return `${m.shortcuts.length} shortcuts`;
+    });
+
     // ── Weigh-in from the + sheet ──
     await check(page, "weigh-in from the log sheet", async () => {
       await open(page, "/");
