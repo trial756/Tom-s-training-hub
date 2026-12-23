@@ -38,7 +38,7 @@ export default function WidgetPairPage() {
       <div className="space-y-3 px-4">
         {missing ? (
           <p className="card text-sm text-muted">
-            The Training Hub app isn&apos;t on this phone. Install it from Google Play, open it, and connect from there.
+            The DIALED app isn&apos;t on this phone. Install it from Google Play, open it, and connect from there.
           </p>
         ) : (
           <>

@@ -1,4 +1,4 @@
-# Training Hub for Android
+# DIALED for Android
 
 A small Android app around the site, with a home-screen widget.
 
@@ -35,7 +35,7 @@ To cancel it, use **Devices → Home-screen widget → Disconnect**. The widget 
 ## One-time setup (Tom)
 
 1. **Make a Google Play developer account** at play.google.com/console. It's a personal account: $25 once, and Google checks your ID.
-2. **Create the app**: name *Training Hub*, type *App*, *Free*. If Play asks setup questions, answer:
+2. **Create the app**: name *DIALED*, type *App*, *Free*. If Play asks setup questions, answer:
    - no ads;
    - for adults;
    - no data shared with anyone (it goes to your own server).
@@ -47,7 +47,7 @@ To cancel it, use **Devices → Home-screen widget → Disconnect**. The widget 
    5. Open the "Join on Android" link on your phone and install the app from Play.
 4. **Send Claude the app-signing fingerprint.** It's under Test and release → App integrity → App signing, in the "SHA-256 certificate fingerprint" row. It's public, not a secret. Once it's added to the site (`app/.well-known/assetlinks.json/route.ts`), the app opens with no browser bar.
 5. **Add the widget**:
-   1. Long-press the home screen and open Widgets → Training Hub → Today.
+   1. Long-press the home screen and open Widgets → DIALED → Today.
    2. Tap the widget's "Tap to connect", then **Connect widget**.
 6. **Optional: automatic updates.** Add three secrets in GitHub under Settings → Secrets and variables → Actions:
    - `TTH_UPLOAD_KEYSTORE_B64`: the contents of `upload.jks.base64.txt` that Claude sent.

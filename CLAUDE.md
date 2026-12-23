@@ -1,4 +1,6 @@
-# Tom's Training Hub — Project Spec
+# DIALED (Tom's Training Hub) — Project Spec
+
+**Name:** the app is called **DIALED**, all caps (Tom, Dec 2026) — home screen, page title, login, widget and the Play listing. The repo, package name (`com.tomstraininghub.app`, permanent once on Play) and code identifiers keep the old name; users never see them.
 
 This app is being migrated from a Claude.ai artifact (React + local key-value storage) to a real hosted app: **React + Tailwind + Supabase (Postgres) + Vercel**. This document captures everything the artifact version already does, so the rebuild matches it feature-for-feature before extending further.
 

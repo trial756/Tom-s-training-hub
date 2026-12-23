@@ -115,7 +115,7 @@ private fun Connect(status: Widgets.Status) {
         modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(Widgets.open(context, "/widget-pair"))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("TRAINING HUB", style = style(ACCENT, 12.sp, bold = true))
+        Text("DIALED", style = style(ACCENT, 12.sp, bold = true))
         Spacer(GlanceModifier.height(4.dp))
         Text(
             if (status == Widgets.Status.DISCONNECTED) "Tap to connect the widget" else "Loading today…",

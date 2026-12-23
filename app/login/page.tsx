@@ -33,7 +33,7 @@ function LoginForm() {
 
   return (
     <form onSubmit={submit} className="mx-auto mt-16 max-w-sm px-6">
-      <h1 className="text-2xl font-bold tracking-tight text-ink">Training Hub</h1>
+      <h1 className="display text-4xl text-ink">DIALED</h1>
       <p className="mb-6 mt-1 text-sm text-muted">Enter your passcode to use the app on this device.</p>
 
       <label htmlFor="passcode" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">

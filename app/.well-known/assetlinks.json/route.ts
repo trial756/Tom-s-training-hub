@@ -4,7 +4,7 @@ import { ANDROID_PACKAGE } from "@/lib/widget";
 export const dynamic = "force-dynamic";
 
 /**
- * Digital Asset Links: tells Android that the Training Hub app may show this
+ * Digital Asset Links: tells Android that the DIALED app may show this
  * site full screen, with no browser bar (a Trusted Web Activity). The
  * fingerprints are the app's signing certificates: Google Play's app-signing
  * key, and the upload key for builds installed by hand. They're public.
