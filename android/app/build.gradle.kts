@@ -23,7 +23,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.tomstraininghub.app"
+        applicationId = "app.dialed.training"
         minSdk = 26
         targetSdk = 37
         // CI sets the version from the run number, so every build installs over the last.
