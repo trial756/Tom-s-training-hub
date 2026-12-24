@@ -45,7 +45,7 @@ To cancel it, use **Devices → Home-screen widget → Disconnect**. The widget 
    3. Save, then roll out.
    4. On the Testers tab, add your Gmail address.
    5. Open the "Join on Android" link on your phone and install the app from Play.
-4. **Send Claude the app-signing fingerprint.** It's under Test and release → App integrity → App signing, in the "SHA-256 certificate fingerprint" row. It's public, not a secret. Once it's added to the site (`app/.well-known/assetlinks.json/route.ts`), the app opens with no browser bar.
+4. **The app-signing fingerprint (done, Dec 2026).** Play Console moved it in late 2026: open **Protected with Play** (the old Test and release → App integrity page now sends you there) and find the app signing key certificate's "SHA-256 certificate fingerprint". It's public, not a secret. It is in `app/.well-known/assetlinks.json/route.ts`, so the app opens with no browser bar. Only a new app-signing key would need it changed.
 5. **Add the widget**:
    1. Long-press the home screen and open Widgets → DIALED → Today.
    2. Tap the widget's "Tap to connect", then **Connect widget**.
