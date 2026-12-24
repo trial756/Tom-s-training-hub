@@ -18,7 +18,7 @@ import { daysBetweenKeys } from "@/lib/format";
 
 export const WIDGET_API_VERSION = 1;
 /** The Android app's package name, also used by /.well-known/assetlinks.json. */
-export const ANDROID_PACKAGE = "com.tomstraininghub.app";
+export const ANDROID_PACKAGE = "app.dialed.training";
 /** Water buttons on the widget, same as the Water card. */
 export const WIDGET_WATER_OZ = [12, 20, 30] as const;
 

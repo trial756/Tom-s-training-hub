@@ -229,7 +229,7 @@ async function main() {
       await page.getByRole("button", { name: "Connect widget" }).waitFor();
       const made = (await (await fetch(`${BASE}/api/widget/keys`, { method: "POST" })).json()) as { id: string; link: string };
       const key = /S\.key=([^;]+);/.exec(made.link)?.[1];
-      must(!!key && made.link.includes("package=com.tomstraininghub.app"), "no key in the pairing link");
+      must(!!key && made.link.includes("package=app.dialed.training"), "no key in the pairing link");
       const auth = { Authorization: `Bearer ${decodeURIComponent(key!)}` };
       must((await fetch(`${BASE}/api/widget/v1`)).status === 401, "the summary answered without a key");
       const before = (await (await fetch(`${BASE}/api/widget/v1`, { headers: auth })).json()) as { v: number; water: { oz: number }; session: { title: string } | null; rehab: unknown };
@@ -246,7 +246,7 @@ async function main() {
       must((await fetch(`${BASE}/api/widget/keys?id=${made.id}`, { method: "DELETE" })).ok, "couldn't disconnect");
       must((await fetch(`${BASE}/api/widget/v1`, { headers: auth })).status === 401, "a disconnected key still reads");
       const links = (await (await fetch(`${BASE}/.well-known/assetlinks.json`)).json()) as { target: { package_name: string } }[];
-      must(links[0]?.target.package_name === "com.tomstraininghub.app", "assetlinks missing");
+      must(links[0]?.target.package_name === "app.dialed.training", "assetlinks missing");
       return `"${before.session!.title}", water ${before.water.oz} → ${after.water.oz} oz`;
     });
 
