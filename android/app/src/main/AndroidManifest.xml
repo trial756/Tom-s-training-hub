@@ -12,6 +12,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
         android:theme="@android:style/Theme.Translucent.NoTitleBar">
 
         <!-- The app itself: the site, full screen in Chrome (a Trusted Web Activity). -->
@@ -37,6 +38,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${siteHost}" />
             </intent-filter>
+        </activity>
+
+        <!-- "Manage space" in Android's app settings opens the site's data in Chrome.
+             LauncherActivity switches this component on at every launch, so it must be
+             declared: without it the app crashed on open (Dec 2026, first Play install). -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="${siteUrl}/" />
         </activity>
 
         <!-- Receives the widget key from the site's Connect widget page. -->

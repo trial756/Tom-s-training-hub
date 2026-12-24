@@ -87,6 +87,7 @@ Tom asked for the "most permanent, future-proof" widget, not a stopgap. The app 
   - Devices lists widgets with **Disconnect**, which uses the undo toast. A disconnected key gets a 401, and the widget then shows "Tap to connect".
 - **Full screen.** `/.well-known/assetlinks.json` lists the upload key's fingerprint. Play's app-signing fingerprint must be added there (or in `ANDROID_CERT_SHA256`) once Tom has it. Until then the app shows a slim browser bar.
 - **Refresh and offline.** WorkManager refreshes every 30 min and after each drink. Drinks show at once and are sent when there's signal. A summary from yesterday reads "Updating…" rather than showing yesterday as today.
+- **Launch crash, fixed (Dec 2026, first Play install).** `LauncherActivity` switches `ManageDataLauncherActivity` on at every launch, so the manifest must declare it (it's also Android's "Manage space" screen). Undeclared, R8 renamed it and the app crashed on open. `ManifestTest` checks it. The release build can be run here on an emulator in software mode (`ANDROID_I_WANT_MY_TCG=yes`, `-accel off`; slow, about 10 min to boot).
 - **Builds in this container.** These need `dl.google.com` (allowed Dec 2026) and Google's Maven Central mirror via a local Gradle init script; Maven Central itself rate-limits this network.
 
 ## Offline
