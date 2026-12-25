@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import type { FavoriteType } from "@/lib/types";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   const type = req.nextUrl.searchParams.get("type") as FavoriteType | null;
   let query = supabaseAdmin().from("favorites").select("*").order("created_at", { ascending: false });
   if (type) query = query.eq("type", type);
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ favorites: data });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const body = await req.json();
   const { type, name, raw_text, data } = body as {
     type: FavoriteType;
@@ -41,3 +42,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ favorite }, { status: 201 });
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

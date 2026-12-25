@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GarminError, garminGet } from "@/lib/garmin";
 import { localDateKey } from "@/lib/format";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ function shape(body: unknown): string[] {
   return [];
 }
 
-export async function GET() {
+async function GET_() {
   const today = new Date();
   const d = localDateKey(new Date(today.getTime() - 86400000)); // yesterday: a complete day
   const weekAgo = localDateKey(new Date(today.getTime() - 7 * 86400000));
@@ -93,3 +94,5 @@ export async function GET() {
 
   return NextResponse.json({ checkedDay: d, hasDisplayName: !!displayName, results });
 }
+
+export const GET = withProfile(GET_);

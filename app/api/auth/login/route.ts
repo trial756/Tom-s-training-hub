@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { COOKIE, cookieOptions, deviceName, newExpiry, signToken } from "@/lib/deviceAuth";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,7 @@ const WINDOW_MS = 15 * 60 * 1000;
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const passcode = process.env.APP_PASSCODE;
   if (!passcode) return NextResponse.json({ error: "Sign-in isn't set up yet." }, { status: 400 });
 
@@ -45,3 +46,5 @@ export async function POST(req: NextRequest) {
   res.cookies.set(COOKIE, token, cookieOptions(trusted));
   return res;
 }
+
+export const POST = withProfile(POST_);

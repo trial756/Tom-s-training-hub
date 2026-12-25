@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { APP_TIMEZONE, localDateKey, shiftDays, startOfLocalDay, summarizeExerciseNames } from "@/lib/format";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -8,7 +9,7 @@ interface ExerciseLike {
   name: string;
 }
 
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   try {
     const range = req.nextUrl.searchParams.get("range") === "month" ? "month" : "7day";
     const totalDays = range === "month" ? 30 : 7;
@@ -114,3 +115,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { normalizeMealKey } from "@/lib/mealFavorites";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -8,7 +9,7 @@ export const runtime = "nodejs";
 // than a favorites row id — the row may not exist yet if this is the first
 // time the meal is being starred (auto-favoriting via count only kicks in
 // at 3+ logs).
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   try {
     const body = await req.json();
     const text: string = body.text;
@@ -44,3 +45,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const POST = withProfile(POST_);

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { shiftDays, startOfLocalDay } from "@/lib/format";
 import { MUSCLE_LABELS, MUSCLE_REGIONS } from "@/lib/muscles";
 import { buildExerciseLookup, computeMuscleActivity } from "@/lib/muscleCoverage";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,7 @@ export const runtime = "nodejs";
 const FULL_SETS = 12;
 const FULL_RUN_MILES = 20;
 
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   try {
     const windowParam = req.nextUrl.searchParams.get("window");
     const allTime = windowParam === "all";
@@ -64,3 +65,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);

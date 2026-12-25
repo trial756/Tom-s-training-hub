@@ -8,10 +8,11 @@ import { localDateKey } from "@/lib/format";
 import { plannedFor, type PlannedForDay } from "@/lib/runReview";
 import type { Exercise } from "@/lib/types";
 import { buildWorkoutHistoryContext, recordExerciseMuscles } from "@/lib/workoutLog";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   const limit = Number(req.nextUrl.searchParams.get("limit") ?? 50);
   const { data, error } = await supabaseAdmin()
     .from("workouts")
@@ -57,7 +58,7 @@ function exactExercises(raw: unknown): Exercise[] | null {
   return out;
 }
 
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   try {
     const body = await req.json();
     const clientId = readClientId(body);
@@ -130,3 +131,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

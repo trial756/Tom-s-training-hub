@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
 const TABLES = ["workouts", "runs", "meals", "favorites"] as const;
 
-export async function GET() {
+async function GET_() {
   try {
     const db = supabaseAdmin();
     const [workouts, runs, meals, favorites] = await Promise.all([
@@ -35,7 +36,7 @@ export async function GET() {
 // with the imported version, new ids are inserted, and anything already in
 // the database that isn't present in the import is left untouched. Never
 // deletes.
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   try {
     const body = await req.json();
     const db = supabaseAdmin();
@@ -60,3 +61,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

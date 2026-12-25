@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,13 +9,13 @@ export const dynamic = "force-dynamic";
 // a cleared browser or another device can pick it up. One row: one athlete,
 // one workout at a time.
 
-export async function GET() {
+async function GET_() {
   const { data, error } = await supabaseAdmin().from("active_workout").select("data").eq("id", "current").maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ workout: data?.data ?? null });
 }
 
-export async function PUT(req: NextRequest) {
+async function PUT_(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { workout?: { version?: number; startedAt?: number; exercises?: unknown[] } } | null;
   const w = body?.workout;
   if (!w || w.version !== 1 || typeof w.startedAt !== "number" || !Array.isArray(w.exercises)) {
@@ -29,10 +30,14 @@ export async function PUT(req: NextRequest) {
 }
 
 /** Clears the backup — only the workout that was finished, never a newer one. */
-export async function DELETE(req: NextRequest) {
+async function DELETE_(req: NextRequest) {
   const startedAt = Number(req.nextUrl.searchParams.get("startedAt"));
   if (!Number.isFinite(startedAt) || startedAt <= 0) return NextResponse.json({ error: "startedAt is required" }, { status: 400 });
   const { error } = await supabaseAdmin().from("active_workout").delete().eq("id", "current").eq("started_at", startedAt);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withProfile(GET_);
+export const PUT = withProfile(PUT_);
+export const DELETE = withProfile(DELETE_);

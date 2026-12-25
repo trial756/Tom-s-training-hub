@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GarminError } from "@/lib/garmin";
 import { syncGarmin } from "@/lib/garminSync";
+import { currentProfile, withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +9,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 async function handle(force: boolean) {
+  // The demo never pulls in the watch: real runs belong to the real log.
+  if (currentProfile() === "demo") return NextResponse.json({ ok: true, demo: true, imported: 0, merged: 0, linked: 0, backfillDone: true });
   try {
     return NextResponse.json(await syncGarmin({ force }));
   } catch (err) {
@@ -26,11 +29,14 @@ async function handle(force: boolean) {
 }
 
 /** The app calls this when it opens; throttled server-side to every 10 minutes. */
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   return handle(req.nextUrl.searchParams.get("force") === "1");
 }
 
 /** Vercel's daily cron, as a backstop for days the app isn't opened. */
-export async function GET() {
+async function GET_() {
   return handle(false);
 }
+
+export const POST = withProfile(POST_);
+export const GET = withProfile(GET_);

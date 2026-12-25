@@ -4,12 +4,13 @@ import { localDateKey } from "@/lib/format";
 import { loadWaterDay, loadWaterHistory } from "@/lib/waterStore";
 import { parseOz } from "@/lib/water";
 import { readClientId } from "@/lib/clientId";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Today's water (or ?day=), with the target; ?history=1 adds the last 14 days. */
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   const today = localDateKey(new Date());
   const day = req.nextUrl.searchParams.get("day") ?? today;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return NextResponse.json({ error: "bad day" }, { status: 400 });
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
 }
 
 /** One drink. A retried offline log with the same client_id isn't counted twice. */
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const oz = parseOz(String(body?.oz ?? ""));
   if (oz == null) return NextResponse.json({ error: "oz must be 1–200" }, { status: 400 });
@@ -37,3 +38,6 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ entry: data }, { status: 201 });
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

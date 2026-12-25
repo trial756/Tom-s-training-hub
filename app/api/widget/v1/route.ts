@@ -7,6 +7,7 @@ import { GET as readinessGET } from "@/app/api/readiness/route";
 import { GET as waterGET } from "@/app/api/water/route";
 import { GET as rehabGET } from "@/app/api/rehab/route";
 import { GET as goalsGET } from "@/app/api/goals/route";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ async function part<T>(res: Promise<Response>): Promise<T | null> {
 }
 
 /** Today for the home-screen widget (lib/widget.ts). Same numbers as the Today tab. */
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   const denied = await widgetAuthError(req, "read");
   if (denied) return denied;
   const at = (path: string) => new NextRequest(new URL(path, req.url));
@@ -44,3 +45,5 @@ export async function GET(req: NextRequest) {
   });
   return NextResponse.json(summary, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withProfile(GET_);

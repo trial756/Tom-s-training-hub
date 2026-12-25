@@ -1,6 +1,7 @@
 import { blockOf, hasRun, type Block } from "@/lib/planner/blocks";
 import type { PlanExercise, PlanSession } from "@/lib/planner/types";
 import type { Exercise } from "@/lib/types";
+import { profileKey } from "@/lib/profileClient";
 
 // ── During-workout mode ───────────────────────────────────────────────
 //
@@ -205,7 +206,7 @@ export function newExercise(name: string): ActiveExercise {
 
 export function loadActiveWorkout(): ActiveWorkout | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(profileKey(STORAGE_KEY));
     if (!raw) return null;
     const w = JSON.parse(raw) as ActiveWorkout;
     return w?.version === 1 && Array.isArray(w.exercises) ? w : null;
@@ -216,8 +217,8 @@ export function loadActiveWorkout(): ActiveWorkout | null {
 
 export function saveActiveWorkout(w: ActiveWorkout | null, opts: { keepTime?: boolean } = {}) {
   try {
-    if (w) localStorage.setItem(STORAGE_KEY, JSON.stringify(opts.keepTime ? w : { ...w, updatedAt: Date.now() }));
-    else localStorage.removeItem(STORAGE_KEY);
+    if (w) localStorage.setItem(profileKey(STORAGE_KEY), JSON.stringify(opts.keepTime ? w : { ...w, updatedAt: Date.now() }));
+    else localStorage.removeItem(profileKey(STORAGE_KEY));
     window.dispatchEvent(new Event("tth-active-workout"));
   } catch {
     // Private mode / storage full: the workout still runs, it just won't survive a reload.

@@ -6,10 +6,11 @@ import { generateRunCoaching } from "@/lib/anthropic";
 import { buildRunHistoryContext, composeRunSummary, normalizeRunBody } from "@/lib/runInput";
 import { unusualRun } from "@/lib/runSanity";
 import { shiftDays, startOfLocalDay } from "@/lib/format";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   const limit = Number(req.nextUrl.searchParams.get("limit") ?? 50);
   const { data, error } = await supabaseAdmin()
     .from("runs")
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ runs: data });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   try {
     const body = await req.json();
     const clientId = readClientId(body);
@@ -99,3 +100,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

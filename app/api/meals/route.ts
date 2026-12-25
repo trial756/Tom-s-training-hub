@@ -6,6 +6,7 @@ import { reconcileItems } from "@/lib/mealItems";
 import { buildMealDayContext } from "@/lib/mealContext";
 import { existingByClientId, isDuplicate, readClientId } from "@/lib/clientId";
 import { normalizeMealKey } from "@/lib/mealFavorites";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -58,7 +59,7 @@ function readImage(raw: unknown): { image: { mediaType: ImageType; data: string 
   return { image: { mediaType: r.media_type as ImageType, data: r.data } };
 }
 
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   const limit = Number(req.nextUrl.searchParams.get("limit") ?? 50);
   const { data, error } = await supabaseAdmin()
     .from("meals")
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ meals: data });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   try {
     const body = await req.json();
     const clientId = readClientId(body);
@@ -127,3 +128,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

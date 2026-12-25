@@ -5,20 +5,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { notifyDataChanged } from "@/lib/refresh";
 import PendingRunReview, { type PendingItem } from "@/components/PendingRunReview";
 import UndoToast from "@/components/UndoToast";
+import { profileKey } from "@/lib/profileClient";
 
 const DISMISSED_KEY = "garmin-review-dismissed";
 
 /** Runs whose pop-up was closed with the X — they wait on the Runs tab instead. */
 function readDismissed(): string[] {
   try {
-    return JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]");
+    return JSON.parse(localStorage.getItem(profileKey(DISMISSED_KEY)) ?? "[]");
   } catch {
     return [];
   }
 }
 function addDismissed(id: string) {
   try {
-    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...readDismissed(), id].slice(-50)));
+    localStorage.setItem(profileKey(DISMISSED_KEY), JSON.stringify([...readDismissed(), id].slice(-50)));
   } catch {
     // Private mode — the pop-up may show again next open, which is harmless.
   }
