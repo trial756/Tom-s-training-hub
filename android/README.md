@@ -45,7 +45,7 @@ To cancel it, use **Devices → Home-screen widget → Disconnect**. The widget 
    3. Save, then roll out.
    4. On the Testers tab, add your Gmail address.
    5. Open the "Join on Android" link on your phone and install the app from Play.
-4. **The app-signing fingerprint (done, Dec 2026).** Play Console moved it in late 2026: open **Protected with Play** (the old Test and release → App integrity page now sends you there) and find the app signing key certificate's "SHA-256 certificate fingerprint". It's public, not a secret. It is in `app/.well-known/assetlinks.json/route.ts`, so the app opens with no browser bar. Only a new app-signing key would need it changed.
+4. **The app-signing fingerprint (done, Dec 2026).** Read it from what Play actually ships: Play Console → App bundle explorer → pick the version → Downloads → **Signed, universal APK**, then `apksigner verify --print-certs` on it. The value shown under Protected with Play didn't match the installs. It lives in `app/.well-known/assetlinks.json/route.ts`. To check on the phone: Settings → Apps → DIALED → Set as default → Supported web addresses. The site should show switched on (verified).
 5. **Add the widget**:
    1. Long-press the home screen and open Widgets → DIALED → Today.
    2. Tap the widget's "Tap to connect", then **Connect widget**.

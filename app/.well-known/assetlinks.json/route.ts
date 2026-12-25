@@ -11,8 +11,10 @@ export const dynamic = "force-dynamic";
  * More can be added in ANDROID_CERT_SHA256 (comma-separated) without a code change.
  */
 const FINGERPRINTS: string[] = [
-  // Play App Signing key: what installs from Google Play are signed with.
-  "B9:00:EA:5C:DB:5E:8C:94:8A:8B:B1:23:39:7C:89:9D:AE:8E:46:8C:D1:6D:2B:FE:C8:20:C7:98:F5:01:38:F3",
+  // Play App Signing key: what installs from Google Play are signed with. Read from
+  // Play's own signed universal APK (apksigner verify --print-certs), Dec 25 2026; the
+  // fingerprint first copied from Play Console (B9:00:EA…) did not match the installs.
+  "52:75:0A:4B:A2:92:DD:21:08:60:86:12:75:20:79:8D:4B:E4:10:C2:F1:1F:F3:7D:11:77:37:A2:1D:43:81:7C",
   // Upload key (builds installed by hand, and what CI signs with).
   "50:3A:07:75:61:68:C5:DF:48:0C:44:84:0E:E7:D5:9F:A3:CB:6E:FB:BC:52:F1:73:AB:CF:44:31:E9:0E:25:A8",
 ];
