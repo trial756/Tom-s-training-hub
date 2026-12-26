@@ -4,10 +4,11 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { composeRunSummary, normalizeRunBody } from "@/lib/runInput";
 import { unusualRun } from "@/lib/runSanity";
 import { ignoreGarminId } from "@/lib/runReview";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function GET_(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data, error } = await supabaseAdmin().from("runs").select("*").eq("id", id).single();
   if (error) return NextResponse.json({ error: error.message }, { status: 404 });
@@ -19,7 +20,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
  * coaching note stays as written for the original entry; the summary is
  * rebuilt from the corrected numbers so nothing downstream reads stale miles.
  */
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function PATCH_(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const body = await req.json();
@@ -60,7 +61,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function DELETE_(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = supabaseAdmin();
   const { data: run } = await db.from("runs").select("garmin_activity_id").eq("id", id).maybeSingle();
@@ -72,3 +73,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (run?.garmin_activity_id) await ignoreGarminId(Number(run.garmin_activity_id));
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withProfile(GET_);
+export const PATCH = withProfile(PATCH_);
+export const DELETE = withProfile(DELETE_);

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
 // Re-logs a favorite without calling Claude again — the structured data was
 // already parsed once and is stored on the favorite.
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function POST_(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = supabaseAdmin();
   const { data: favorite, error: favError } = await db
@@ -93,3 +94,5 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   return NextResponse.json({ error: "Unknown favorite type." }, { status: 400 });
 }
+
+export const POST = withProfile(POST_);

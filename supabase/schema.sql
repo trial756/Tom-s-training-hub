@@ -230,3 +230,40 @@ create table if not exists public.goals (
   created_at timestamptz not null default now()
 );
 alter table public.goals enable row level security;
+
+-- ── Demo profile (Dec 2026) ─────────────────────────────────────────
+-- A test profile in its own tables: demo_<table> for every table except
+-- trusted_devices and widget_tokens (lib/profile.ts, lib/supabase-admin.ts).
+-- demo_reset rebuilds each copy from the real table's current definition,
+-- so a column added since is picked up, then fills it with a copy of the
+-- real rows ('copy') or leaves it empty ('empty'). Only the service role
+-- may call it.
+create or replace function public.demo_reset(mode text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  t text;
+begin
+  if mode not in ('copy', 'empty') then
+    raise exception 'mode must be copy or empty';
+  end if;
+  for t in
+    select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname not like 'demo\_%'
+      and c.relname not in ('trusted_devices', 'widget_tokens')
+  loop
+    execute format('drop table if exists public.%I', 'demo_' || t);
+    execute format('create table public.%I (like public.%I including all)', 'demo_' || t, t);
+    execute format('alter table public.%I enable row level security', 'demo_' || t);
+    if mode = 'copy' then
+      execute format('insert into public.%I overriding system value select * from public.%I', 'demo_' || t, t);
+    end if;
+  end loop;
+end;
+$$;
+revoke all on function public.demo_reset(text) from public, anon, authenticated;
+grant execute on function public.demo_reset(text) to service_role;

@@ -17,12 +17,13 @@ import {
 import { loadRehab, loadRehabCheckins, saveRehab } from "@/lib/rehabStore";
 import { loadGoals } from "@/lib/goalsStore";
 import { nextRace } from "@/lib/goals";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** The rehab programme today: ratings, baseline, today's volume cut, Phase 2 criteria and the physio flag. */
-export async function GET() {
+async function GET_() {
   const state = await loadRehab();
   const today = localDateKey(new Date());
   if (!state || !rehabOn(state, today)) return NextResponse.json({ active: false });
@@ -68,7 +69,7 @@ export async function GET() {
 const rating = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 10 ? v : undefined);
 
 /** Saves today's ratings (or a given day's), merging with what's there. */
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const today = localDateKey(new Date());
   const day = typeof body?.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : today;
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
  * Ends the programme (`{ active: false }`): from today the normal plan
  * returns. Never done by the app on its own — Phase 2 comes in between.
  */
-export async function PATCH(req: NextRequest) {
+async function PATCH_(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const state = await loadRehab();
   if (!state) return NextResponse.json({ error: "No rehab programme." }, { status: 404 });
@@ -112,3 +113,7 @@ export async function PATCH(req: NextRequest) {
   }
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);
+export const PATCH = withProfile(PATCH_);

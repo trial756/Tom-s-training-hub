@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { localDateKey, shiftDays, startOfLocalDay } from "@/lib/format";
 import { computeReadiness, type CheckIn, type GarminDay, type ReadinessLift, type ReadinessRun } from "@/lib/dailyReadiness";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 const HISTORY_DAYS = 7;
 
 /** Today's readiness, the check-in behind it, and the last week of scores. */
-export async function GET() {
+async function GET_() {
   const db = supabaseAdmin();
   const today = startOfLocalDay(new Date());
   const todayKey = localDateKey(today);
@@ -54,7 +55,7 @@ export async function GET() {
 }
 
 /** Saves the morning check-in (today unless `day` is given); a second one that day replaces it. */
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const n = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null);
   const sleep = n(body?.sleep);
@@ -71,3 +72,6 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

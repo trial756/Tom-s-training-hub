@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { liftTrends } from "@/lib/planner/progression";
 import { BODYWEIGHT_LB } from "@/lib/marathonPlan";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Every lift with two or more loaded sessions: e1RM trend, status, best and last set. */
-export async function GET() {
+async function GET_() {
   const db = supabaseAdmin();
   const [workouts, weight] = await Promise.all([
     db.from("workouts").select("logged_at, exercises").eq("counts_as_training", true).order("logged_at"),
@@ -37,3 +38,5 @@ export async function GET() {
     }));
   return NextResponse.json({ bodyweight, lifts, recent });
 }
+
+export const GET = withProfile(GET_);

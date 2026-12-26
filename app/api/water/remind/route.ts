@@ -3,6 +3,7 @@ import { APP_TIMEZONE, localDateKey } from "@/lib/format";
 import { loadWaterDay } from "@/lib/waterStore";
 import { behindAt5pm } from "@/lib/water";
 import { pushToAll } from "@/lib/push";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
  * 6pm in summer — and on the Hobby plan may land anywhere in that hour, so
  * it also checks it's late afternoon in Tyler before sending.
  */
-export async function GET() {
+async function GET_() {
   const now = new Date();
   const hour = Number(now.toLocaleString("en-US", { timeZone: APP_TIMEZONE, hour: "numeric", hour12: false }));
   if (hour < 16 || hour > 19) return NextResponse.json({ skipped: `local hour ${hour}` });
@@ -28,3 +29,5 @@ export async function GET() {
   });
   return NextResponse.json({ sent, total: day.totalOz, target: day.target.oz });
 }
+
+export const GET = withProfile(GET_);

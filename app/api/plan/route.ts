@@ -22,6 +22,7 @@ import { patternOf } from "@/lib/planner/patterns";
 import { RUN_TYPES, type RunType } from "@/lib/types";
 import { cutVolume, rehabBaseline, rehabDays, rehabForWeek, rehabSessions, volumeCut, type RehabState } from "@/lib/rehab";
 import { loadRehab, loadRehabCheckins } from "@/lib/rehabStore";
+import { withProfile } from "@/lib/profile";
 
 
 export const runtime = "nodejs";
@@ -114,7 +115,7 @@ type StoredWeek = {
   headline: string | null;
 };
 
-export async function GET(req: NextRequest) {
+async function GET_(req: NextRequest) {
   return handle({ regenerate: req.nextUrl.searchParams.get("regenerate") === "1" ? "current" : null, ensure: null });
 }
 
@@ -124,7 +125,7 @@ export async function GET(req: NextRequest) {
  * client fills in next week without ever paying for two AI calls in one
  * request. No `week` means the current week, as before.
  */
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const week = req.nextUrl.searchParams.get("week");
   const ensure = req.nextUrl.searchParams.get("ensure") === "1";
   const target = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : "current";
@@ -685,3 +686,6 @@ async function handle(opts: { regenerate: string | null; ensure: string | null }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);

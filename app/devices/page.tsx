@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import UndoToast from "@/components/UndoToast";
+import { isDemo, switchProfile } from "@/lib/profileClient";
+import { readOutbox } from "@/lib/outbox";
 
 interface Device {
   id: string;
@@ -33,6 +35,21 @@ export default function DevicesPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [widgets, setWidgets] = useState<WidgetKey[] | null>(null);
   const [pending, setPending] = useState<WidgetKey | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [switching, setSwitching] = useState<string | null>(null);
+
+  useEffect(() => setDemo(isDemo()), []);
+
+  async function goDemo(reset?: "copy" | "empty") {
+    // Anything still waiting to send belongs to the profile it was logged in.
+    if (readOutbox().some((i) => !i.failed)) {
+      setError("Some logs are still waiting to send. Switch once they're through.");
+      return;
+    }
+    setSwitching(reset ?? "open");
+    setError(await switchProfile("demo", reset));
+    setSwitching(null);
+  }
 
   const loadWidgets = useCallback(async () => {
     const res = await fetch("/api/widget/keys", { cache: "no-store" }).catch(() => null);
@@ -140,6 +157,44 @@ export default function DevicesPage() {
         <Link href="/widget-pair" className="card flex min-h-[44px] items-center text-sm text-accent">
           Connect a widget →
         </Link>
+
+        <h2 className="section-title pt-4">Demo profile</h2>
+        <div className="card space-y-2">
+          <p className="text-xs text-muted">
+            A test profile for trying things safely. It has its own copy of everything, so what you log, plan or delete
+            there never touches your real data. The watch doesn&apos;t sync into it, and the widget always shows your real day.
+          </p>
+          {demo ? (
+            <>
+              <p className="text-sm font-semibold text-fuel">This device is in the demo.</p>
+              <button type="button" disabled={!!switching} onClick={async () => { setSwitching("real"); setError(await switchProfile("real")); setSwitching(null); }} className="btn-primary min-h-[44px] w-full">
+                {switching === "real" ? "Switching…" : "Back to my data"}
+              </button>
+              <div className="flex gap-2">
+                <button type="button" disabled={!!switching} onClick={() => goDemo("copy")} className="min-h-[44px] flex-1 rounded-lg border border-base-700 text-sm text-ink">
+                  {switching === "copy" ? "Resetting…" : "Fresh copy of my data"}
+                </button>
+                <button type="button" disabled={!!switching} onClick={() => goDemo("empty")} className="min-h-[44px] flex-1 rounded-lg border border-base-700 text-sm text-ink">
+                  {switching === "empty" ? "Clearing…" : "Start empty"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <button type="button" disabled={!!switching} onClick={() => goDemo()} className="btn-primary min-h-[44px] w-full">
+                {switching === "open" ? "Opening…" : "Open the demo"}
+              </button>
+              <div className="flex gap-2">
+                <button type="button" disabled={!!switching} onClick={() => goDemo("copy")} className="min-h-[44px] flex-1 rounded-lg border border-base-700 text-sm text-ink">
+                  {switching === "copy" ? "Copying…" : "Fresh copy of my data"}
+                </button>
+                <button type="button" disabled={!!switching} onClick={() => goDemo("empty")} className="min-h-[44px] flex-1 rounded-lg border border-base-700 text-sm text-ink">
+                  {switching === "empty" ? "Clearing…" : "Start empty"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
       {pending && <UndoToast key={pending.id} label="Widget disconnected" onUndo={() => setPending(null)} onExpire={() => disconnect(pending)} />}
     </div>

@@ -3,6 +3,7 @@ import { FUTURE_DATE_ERROR, futureDated } from "@/lib/logDate";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { changedItems, foodFromItem, foodKey, totalsOf, type Food } from "@/lib/foods";
 import type { MealItem } from "@/lib/types";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,7 @@ function readItems(raw: unknown): MealItem[] | null {
  * his food library and the edit is kept as a correction, so the parser
  * reads those foods right next time (lib/foods.ts).
  */
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function PATCH_(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const items = readItems(body?.items);
@@ -79,7 +80,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   return NextResponse.json({ meal: data, learned: changed.map((i) => i.name) });
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function DELETE_(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { error } = await supabaseAdmin().from("meals").delete().eq("id", id);
   if (error) {
@@ -87,3 +88,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   }
   return NextResponse.json({ ok: true });
 }
+
+export const PATCH = withProfile(PATCH_);
+export const DELETE = withProfile(DELETE_);

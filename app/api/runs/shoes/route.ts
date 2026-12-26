@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -9,7 +10,7 @@ export const runtime = "nodejs";
  * what keeps one pair from fragmenting into several near-identical names
  * and splitting its mileage in the tracker.
  */
-export async function GET() {
+async function GET_() {
   try {
     const { data, error } = await supabaseAdmin()
       .from("runs")
@@ -44,3 +45,5 @@ export async function GET() {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export const GET = withProfile(GET_);

@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { vapidKeys } from "@/lib/push";
+import { withProfile } from "@/lib/profile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** The public key a phone needs to subscribe. */
-export async function GET() {
+async function GET_() {
   const { publicKey } = await vapidKeys();
   return NextResponse.json({ publicKey });
 }
 
 /** Saves this phone's subscription. */
-export async function POST(req: NextRequest) {
+async function POST_(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
   const endpoint = typeof body?.endpoint === "string" && body.endpoint.startsWith("https://") ? body.endpoint : null;
   const p256dh = typeof body?.keys?.p256dh === "string" ? body.keys.p256dh : null;
@@ -24,9 +25,13 @@ export async function POST(req: NextRequest) {
 }
 
 /** Turns reminders off for this phone. */
-export async function DELETE(req: NextRequest) {
+async function DELETE_(req: NextRequest) {
   const endpoint = req.nextUrl.searchParams.get("endpoint");
   if (!endpoint) return NextResponse.json({ error: "endpoint is required" }, { status: 400 });
   await supabaseAdmin().from("push_subscriptions").delete().eq("endpoint", endpoint);
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withProfile(GET_);
+export const POST = withProfile(POST_);
+export const DELETE = withProfile(DELETE_);

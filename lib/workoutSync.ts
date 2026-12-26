@@ -1,4 +1,5 @@
 import { loadActiveWorkout, saveActiveWorkout, type ActiveWorkout } from "@/lib/workoutSession";
+import { profileKey } from "@/lib/profileClient";
 
 // ── Backing up the workout in progress ───────────────────────────────
 //
@@ -14,7 +15,7 @@ const FINISHED_KEY = "tth-finished-workouts";
 
 function finishedList(): number[] {
   try {
-    const v = JSON.parse(localStorage.getItem(FINISHED_KEY) ?? "[]");
+    const v = JSON.parse(localStorage.getItem(profileKey(FINISHED_KEY)) ?? "[]");
     return Array.isArray(v) ? v.filter((n) => typeof n === "number") : [];
   } catch {
     return [];
@@ -23,14 +24,14 @@ function finishedList(): number[] {
 
 function markFinished(startedAt: number) {
   try {
-    localStorage.setItem(FINISHED_KEY, JSON.stringify([startedAt, ...finishedList().filter((n) => n !== startedAt)].slice(0, 20)));
+    localStorage.setItem(profileKey(FINISHED_KEY), JSON.stringify([startedAt, ...finishedList().filter((n) => n !== startedAt)].slice(0, 20)));
   } catch {}
 }
 
 /** An undone discard: the workout may be backed up again. */
 export function unmarkFinished(startedAt: number) {
   try {
-    localStorage.setItem(FINISHED_KEY, JSON.stringify(finishedList().filter((n) => n !== startedAt)));
+    localStorage.setItem(profileKey(FINISHED_KEY), JSON.stringify(finishedList().filter((n) => n !== startedAt)));
   } catch {}
 }
 

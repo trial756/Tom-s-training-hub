@@ -1,6 +1,7 @@
 "use client";
 
 import { notifyDataChanged, type DataKind } from "@/lib/refresh";
+import { profileKey } from "@/lib/profileClient";
 
 // ── Offline logging ───────────────────────────────────────────────────
 //
@@ -39,7 +40,7 @@ export function newClientId(): string {
 
 export function readOutbox(): OutboxItem[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(profileKey(KEY));
     const list = raw ? (JSON.parse(raw) as OutboxItem[]) : [];
     return Array.isArray(list) ? list : [];
   } catch {
@@ -48,12 +49,12 @@ export function readOutbox(): OutboxItem[] {
 }
 
 function writeOutbox(list: OutboxItem[]) {
-  localStorage.setItem(KEY, JSON.stringify(list));
+  localStorage.setItem(profileKey(KEY), JSON.stringify(list));
   window.dispatchEvent(new Event(EVENT));
 }
 
 export function onOutboxChange(fn: () => void): () => void {
-  const storage = (e: StorageEvent) => e.key === KEY && fn();
+  const storage = (e: StorageEvent) => e.key === profileKey(KEY) && fn();
   window.addEventListener(EVENT, fn);
   window.addEventListener("storage", storage);
   return () => {

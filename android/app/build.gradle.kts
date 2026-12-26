@@ -89,3 +89,28 @@ dependencies {
     testImplementation("androidx.glance:glance-appwidget-testing:1.2.0")
     testImplementation("org.json:json:20261213")
 }
+
+// Classes the system or a library creates by reflection must keep their constructors through
+// R8. Unit tests run the unshrunk debug build, so they can't see a missing one: the Play build
+// once lost LogWaterAction's and every widget water tap failed (Dec 2026). This reads R8's list
+// of what it kept and fails the release build if one is gone.
+val reflectiveConstructors = listOf(
+    "com.tomstraininghub.app.widget.LogWaterAction: LogWaterAction()",
+    "com.tomstraininghub.app.widget.RefreshWorker: RefreshWorker(android.content.Context,androidx.work.WorkerParameters)",
+    "com.tomstraininghub.app.widget.WaterWorker: WaterWorker(android.content.Context,androidx.work.WorkerParameters)",
+    "com.tomstraininghub.app.widget.TodayWidgetReceiver: TodayWidgetReceiver()",
+    "com.tomstraininghub.app.PairActivity: PairActivity()",
+)
+val verifyReleaseKeeps by tasks.registering {
+    val seeds = layout.buildDirectory.file("outputs/mapping/release/seeds.txt")
+    inputs.file(seeds)
+    doLast {
+        val kept = seeds.get().asFile.readLines().toSet()
+        val missing = reflectiveConstructors.filterNot { it in kept }
+        check(missing.isEmpty()) {
+            "R8 removed constructors that are called by reflection:\n" + missing.joinToString("\n") +
+                "\nAdd a keep rule to proguard-rules.pro."
+        }
+    }
+}
+tasks.matching { it.name == "minifyReleaseWithR8" }.configureEach { finalizedBy(verifyReleaseKeeps) }
